@@ -25,6 +25,10 @@ desktop.ini
 .vscode/
 .idea/
 
-# ===== 주의 =====
-# excel-results/ 의 .xlsx 결과물은 추적 유지 (작업 산출물)
+# ===== Excel 산출물 (Google Drive에서 별도 관리, git 제외) =====
+excel-results/
+**/excel-results/
+
+# ===== 추적 유지 항목 (제외하지 않음) =====
 # input/, shared/input/ 의 레퍼런스 DB는 추적 유지
+# tests/golden/ 의 골든 파일은 회귀 테스트용으로 추적 유지
