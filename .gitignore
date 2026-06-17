@@ -1,0 +1,30 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# ===== 백업/임시 파일 =====
+*.bak
+*.bak_*
+*.tmp
+*~
+test.txt
+
+# ===== 수집 원본 JSON (Cowork 업로드용, 영구 보관 불필요) =====
+gdo_raw_data*.json
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 에디터 =====
+.vscode/
+.idea/
+
+# ===== 주의 =====
+# excel-results/ 의 .xlsx 결과물은 추적 유지 (작업 산출물)
+# input/, shared/input/ 의 레퍼런스 DB는 추적 유지
