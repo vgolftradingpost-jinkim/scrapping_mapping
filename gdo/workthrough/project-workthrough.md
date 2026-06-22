@@ -452,6 +452,8 @@ cp 대상.py.tmp _verify.py && python3 -c "import _verify; print('OK')" && mv �
 | **(2026-06-04) WEDGE/ULTRA-flex 오출력** | flex 칸에 플렉스가 아닌 값(`WEDGE`,`ULTRA`)이 들어와 그대로 `WEDGE-flex` 생성 | `FLEX_SHORT_MAP`에 `'WEDGE':'??','ULTRA':'??'` 추가. Wedge 타입은 `??`→`S` 기본값 처리 |
 | **(2026-06-04) 코드 컬럼 혼동** | GOODS_NO(URL 식별자, 10자리)·商品管理コード(13자리)·グループコード 3종이 섞여 PRODUCT CODE 오해 | PRODUCT CODE는 항상 **商品管理コード(13자리)**. Raw B열도 商品管理コード로 통일(v4.5), GOODS_NO는 URL·L열에 보존 |
 | **🔴(2026-06-04) 0602 산출물 절반이 잘못된 商品管理コード** | STEP A에서 GoodsNo가 옆 상품과 어긋나게 추출됨 → 잘못된 GoodsNo로 상세 조회 → 즐겨찾기에 없는 엉뚱한 상품의 코드 수집. GoodsNo는 GDO에서 재할당되는 비영구 식별자라 사후 재조회로도 검증 불가 | **STEP B 후 교차검증 필수**(목록 상품명↔상세 모델토큰 교집합 ≥1). 실패 시 STEP A 재수집. 0604는 69/69 통과 확인 |
+| **(2026-06-21) SPEC에 `有` 잔재** | `parse_set_contents` 필터 목록에 `無/No/Yes`만 있고 `有`(Yes 일본어) 누락 → 付属品 등에서 수집된 `有`가 SPEC에 그대로 출력 | `gdo_mapping.py` `parse_set_contents`의 제외 튜플에 `'有'` 추가 |
+| **(2026-06-21) PXG 브랜드 일본어 미번역** | `JP_BRAND_MAP`에 `ピーエックスジー` 누락 → PRODUCT NAME에 일본어 잔류 | `JP_BRAND_MAP`에 `'ピーエックスジー': 'PXG'` 추가 |
 
 ---
 
@@ -475,15 +477,4 @@ cp 대상.py.tmp _verify.py && python3 -c "import _verify; print('OK')" && mv �
   - `gdo_mapping.py`: `deduplicate_model()` 강화 (연속 서브시퀀스 + 비연속 단일 토큰 3자 이상 중복 제거)
   - `gdo_refine.py`: EN_NORMALIZE 추가 (`BLACKCOPPER` → `Black Copper`)
   - `gdo_refine.py`: Putter `nan shaft` / `nan-flex` 필터 추가
-  - `gdo_refine.py`: Iron Set SPEC `parse_set_contents()` 형식 변경 → `6pcs(#5,6,7,8,9,PW)`
-  - `gdo_refine.py`: 다단어 브랜드(`Scotty Cameron` 등) 모델명에서 통째로 제거
-  - **스크립트 수정 규칙 확정**: `gdo_mapping.py`는 bash heredoc 전용, `gdo_refine.py`는 python3 -c 문자열 치환
-
----
-
-## 다음 단계 (TODO)
-
-- [ ] Shopify MCP 커넥터 연결 → 업로드 자동화
-- [ ] 수집 날짜 기반 필터링 (販売開始日 기준)
-- [ ] 상품 이미지 URL 추출 추가
-- [ ] 매핑 규칙 확장 (추가 브랜드 대응)
+  - `gdo_refine.py`: Iron Set SPEC `parse_set_contents()` 형식 변경 → `6pcs(#5,6

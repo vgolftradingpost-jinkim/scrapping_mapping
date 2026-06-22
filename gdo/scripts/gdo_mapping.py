@@ -26,6 +26,7 @@ JP_BRAND_MAP = {
     'テーラーメード': 'TaylorMade', 'フォーティーン': 'FOURTEEN',
     'アキラ': 'AKIRA', 'ジャンボ尾崎': 'Jumbo', 'ゼクシオ': 'XXIO',
     'ボーケイ': 'Titleist', 'アクシスワン': 'Axis1', '三菱ケミカル': 'Mitsubishi',
+    'ピーエックスジー': 'PXG',
 }
 
 CLUB_TYPE_JP_MAP = {
@@ -210,7 +211,7 @@ def parse_set_contents(set_str):
     '5本:#5 #6 #7 #8 #9'   -> '5pcs(#5,6,7,8,9)'
     No / Yes / 無           -> ''
     """
-    if not set_str or str(set_str) in ('無', 'No', 'Yes', 'None', '-', '', 'nan'):
+    if not set_str or str(set_str) in ('無', '有', 'No', 'Yes', 'None', '-', '', 'nan'):
         return ''
 
     def format_clubs(clubs_str):
