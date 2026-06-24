@@ -477,4 +477,15 @@ cp 대상.py.tmp _verify.py && python3 -c "import _verify; print('OK')" && mv �
   - `gdo_mapping.py`: `deduplicate_model()` 강화 (연속 서브시퀀스 + 비연속 단일 토큰 3자 이상 중복 제거)
   - `gdo_refine.py`: EN_NORMALIZE 추가 (`BLACKCOPPER` → `Black Copper`)
   - `gdo_refine.py`: Putter `nan shaft` / `nan-flex` 필터 추가
-  - `gdo_refine.py`: Iron Set SPEC `parse_set_contents()` 형식 변경 → `6pcs(#5,6
+  - `gdo_refine.py`: Iron Set SPEC `parse_set_contents()` 형식 변경 → `6pcs(#5,6,7,8,9,PW)`
+  - `gdo_refine.py`: 다단어 브랜드(`Scotty Cameron` 등) 모델명에서 통째로 제거
+  - **스크립트 수정 규칙 확정**: `gdo_mapping.py`는 bash heredoc 전용, `gdo_refine.py`는 python3 -c 문자열 치환
+
+---
+
+## 다음 단계 (TODO)
+
+- [ ] Shopify MCP 커넥터 연결 → 업로드 자동화
+- [ ] 수집 날짜 기반 필터링 (販売開始日 기준)
+- [ ] 상품 이미지 URL 추출 추가
+- [ ] 매핑 규칙 확장 (추가 브랜드 대응)
