@@ -22,10 +22,10 @@
 │   ├── input/
 │   ├── scripts/            ← gdo_refine.py, gdo_mapping.py, gdo_save_raw.py
 │   └── workthrough/        ← project-workthrough.md
-├── gfd/                    ← GFD 작업
+├── kor/                    ← KOR (구 GFD) 작업
 │   ├── excel-results/
 │   ├── input/
-│   └── scripts/            ← gfd_refine.py, gfd_mapping.py
+│   └── scripts/            ← kor_refine.py, kor_mapping.py
 └── shared/
     └── input/              ← 공통 레퍼런스 파일
 ```
@@ -153,15 +153,35 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
 
 ---
 
-## GFD 작업
+## KOR (한국 INVOICE) 작업
 
-**트리거**: "GFD", "gfd_refine.py"
+**트리거**: "KOR", "KOR INVOICE", "kor_refine.py"
+
+### 개요
+- 입력: 한국 INVOICE 엑셀(`kor/input/YYYYMMDD_*.xls`, 예: `20260625_Golfzary.xls`)의 **`패킹리스트`** 시트
+- 출력: `kor/excel-results/KOR_Shopify_Ready_YYYYMMDD.xlsx` (**6컬럼**: `BOX | NO | TYPE | PRODUCT NAME | SPECIFICATION | PRICE`)
+- Iron Set 위주 + Wedge 혼재 가능 (Type 컬럼으로 분기). PRICE는 원화(KRW)
+- **BOX/NO**: 원본 패킹리스트의 Box NO(ffill 채움)/No를 별도 컬럼으로 분리 (PRODUCT CODE 미사용)
+
+### 핵심 정제 규칙
+- PRODUCT NAME: `{Brand} Iron Set / {Model}[ (year≥2020)] / {N}pcs / [Lefty /] {Flex} [/ Women]`
+  - 모델명 없으면 `Classic`
+  - L flex 또는 FLEX가 `L`로 시작 → Women 간주(Flex 생략 + `/ Women`)
+  - FLEX에 `Left hand`/`Lefty` → `/ Lefty` (Flex 앞 삽입)
+  - **XXIO**: 브랜드 XXIO + 모델 `mp###` → `XXIO N` (÷100, 예 `mp800`→`XXIO 8`)
+- SPEC 샤프트: `{샤프트모델명} {소재} shaft` (모델명 없으면 `{소재} shaft`)
+  - 소재: FLEX에 Graphite 있으면 Graphite, 아니면 Steel
+- **Wedge(간단형)**: PRODUCT NAME `{Brand} Wedge / {loft}.0°`, SPEC `{loft}.0 degrees, Men's right-handed`
 
 ### 정제 스크립트 실행
 ```bash
-cd gfd/scripts
-python gfd_refine.py "../input/입력파일.xlsx" "../excel-results/출력파일.xlsx"
+cd kor/scripts
+# .xls 읽기 위해 xlrd 필요: pip install pandas openpyxl xlrd
+python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shopify_Ready_20260625.xlsx"
 ```
+
+> ⚠️ 세션 중간에 폴더명을 변경(예: gfd→kor)하면 마운트 캐시 불일치로 마운트 폴더에 엑셀 직접 저장이 안 될 수 있음 → **새 세션**에서 작업하면 정상 저장됨
+> 상세 SOP → `kor/workthrough/project-workthrough.md` 참조
 
 ---
 
@@ -178,27 +198,4 @@ python gfd_refine.py "../input/입력파일.xlsx" "../excel-results/출력파일
 ### PRODUCT NAME 규칙 요약
 - 연도: 2020년 이상만 표기
 - Driver: `10.0°` / Wood: `3W(15.0°)` / Hybrid: `7H(31.0°)` / Putter: `34"` (항상 소숫점 1자리)
-- Women + L flex → Flex 생략, `/ Women`만 표기
-- Lefty: `/ Lefty`를 Flex 앞에 삽입
-
-### SPECIFICATION 규칙 요약
-- Length: **Putter 타입만** 표시
-- Putter: SPEC 첫 번째에 모델명 삽입
-- 성별 기본값: `Men's` / 손잡이 기본값: `right-handed`
-- Wood/Hybrid 번수: degrees 앞에 삽입 (`5 wood`, `7 hybrid`)
-
----
-
-## Flex 매핑 (공통)
-
-| 원본 | PRODUCT NAME | SPECIFICATION |
-|------|-------------|---------------|
-| S / Ｓ | S | Stiff-flex |
-| R / Ｒ | R | Regular-flex |
-| L / Ｌ | L (Women시 생략) | Ladies-flex |
-| A / Ａ | A | Senior-flex |
-| SR / ＳＲ | R(S) | Stiff-Regular |
-| X / Ｘ | X | Extra-Stiff-flex |
-| S200/S300/S400 | S | Stiff-flex |
-| R200/R300/R400 | R | Regular-flex |
-| X100/X200 | X | Extra-Stiff-flex |
+- Women + L flex → Flex 생략, `/ Women`만 표

@@ -1,8 +1,8 @@
 """
 Flex 매핑 공통 base (방식 B: 교집합 base + 사이트별 override)
 
-세 사이트(GPR/GDO/GFD) 매핑에서 값 충돌 없이 공통으로 나타나는 키만 모음.
-사이트 고유 키(GDO의 判別不能, GFD의 PING/AMT 등급 등)는 각 mapping 파일에서
+세 사이트(GPR/GDO/KOR) 매핑에서 값 충돌 없이 공통으로 나타나는 키만 모음.
+사이트 고유 키(GDO의 判別不能, KOR의 PING/AMT 등급 등)는 각 mapping 파일에서
   FLEX_SHORT_MAP = {**BASE_FLEX_SHORT, **<사이트 고유>}
 형태로 합쳐 기존 키셋을 100% 보존한다.
 """
