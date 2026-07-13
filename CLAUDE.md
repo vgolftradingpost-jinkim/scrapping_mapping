@@ -102,6 +102,12 @@ JSON.stringify({remaining: m ? m[1] : '0'});
 
 **트리거**: "GDO", "GDO 즐겨찾기에서 데이터"
 
+### 최근 작업 현황 (2026-07-12 기준)
+| 파일 | 상태 |
+|------|------|
+| `GDO_Raw_20260712.xlsx` | ✅ 수집 완료 (104개 상품, 6페이지) |
+| `GDO_Shopify_Ready_20260712.xlsx` | ✅ 정제 완료 (104개, 교차검증 pass=104/fail=0) |
+
 ### 작업 흐름 (v4.1 — 2026-05-09 확정)
 1. GDO 총 건수 확인 → 페이지 수 계산 (`ceil(건수/20)`)
 2. **Claude in Chrome MCP**로 STEP A(목록 1~N페이지) 수집
@@ -117,12 +123,12 @@ JSON.stringify({remaining: m ? m[1] : '0'});
 - **수집 페이지 수**: 고정값 아님 → 총 건수 확인 후 동적 계산 (186건=10페이지)
 - **Downloads 폴더 bash 접근 불가** → JSON은 반드시 **Cowork 채팅창에 업로드**
 - **bash Python 불안정 시** → Agent 서브태스크로 별도 환경에서 실행
-- **⚠️ Write 도구로 .py 수정 후** → bash 실행 전 null 바이트 제거 필수:
-  ```bash
-  python3 -c "p='파일경로'; open(p,'wb').write(open(p,'rb').read().replace(b'\x00',b''))"
-  ```
+- **🚨 마운트 내 .py 수정은 `Edit`/`Write` 도구 금지 (v4.6, 2026-07-12)** → 파일 끝(tail)이 잘려 SyntaxError 발생. **오직 bash로만 수정** (heredoc 문자열 치환 → `py_compile` 검증 → `cp`). 원본 복구는 git: `git show HEAD:경로 > 대상`
+  - ❌ 과거의 `replace(b'\x00',b'')` null 바이트 제거 명령은 **사용 금지** (정상 파일 손상 위험, v4.5 폐기)
 
 ### gdo_refine.py 데이터 품질 규칙 (v4.1 기준)
+- **(2026-07-12 추가) Putter 길이 `可変`**: 조절식 퍼터 → PRODUCT NAME `Adjustable`, SPEC `Adjustable length`
+- **(2026-07-12 추가) Wilson 브랜드**: `ウイルソン`(큰 イ) / `ウィルソン`(작은 ィ) 둘 다 `Wilson` 매핑 (gdo_mapping.JP_BRAND_MAP)
 - **SPEC 순서**: shaft → flex → length(Putter만) → N wood/hybrid → degrees → set_contents → Men's/Women's right/left-handed
 - **PRODUCT NAME 연도**: 제거 (예: `SIM2 MAX (2021)` → `SIM2 MAX`). SPEC 연도는 유지
 - **브랜드 중복 방지**: 모델명 추출 시 영문 브랜드명과 일치하는 세그먼트 제거
@@ -169,6 +175,7 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
   - L flex 또는 FLEX가 `L`로 시작 → Women 간주(Flex 생략 + `/ Women`)
   - FLEX에 `Left hand`/`Lefty` → `/ Lefty` (Flex 앞 삽입)
   - **XXIO**: 브랜드 XXIO + 모델 `mp###` → `XXIO N` (÷100, 예 `mp800`→`XXIO 8`)
+- **SPEC 순서 (2026-07-12 정정)**: `{Shaft} shaft, {flex-full}, {N}pcs (#...), {gender}'s {hand}-handed` — **flex가 pcs보다 앞** (GDO/공통 규칙과 통일). 이전 버전은 pcs가 flex보다 앞이라 뒤바뀌어 있었음
 - SPEC 샤프트: `{샤프트모델명} {소재} shaft` (모델명 없으면 `{소재} shaft`)
   - 소재: FLEX에 Graphite 있으면 Graphite, 아니면 Steel
 - **Wedge(간단형)**: PRODUCT NAME `{Brand} Wedge / {loft}.0°`, SPEC `{loft}.0 degrees, Men's right-handed`
@@ -198,4 +205,27 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 ### PRODUCT NAME 규칙 요약
 - 연도: 2020년 이상만 표기
 - Driver: `10.0°` / Wood: `3W(15.0°)` / Hybrid: `7H(31.0°)` / Putter: `34"` (항상 소숫점 1자리)
-- Women + L flex → Flex 생략, `/ Women`만 표
+- Women + L flex → Flex 생략, `/ Women`만 표기
+- Lefty: `/ Lefty`를 Flex 앞에 삽입
+
+### SPECIFICATION 규칙 요약
+- Length: **Putter 타입만** 표시
+- Putter: SPEC 첫 번째에 모델명 삽입
+- 성별 기본값: `Men's` / 손잡이 기본값: `right-handed`
+- Wood/Hybrid 번수: degrees 앞에 삽입 (`5 wood`, `7 hybrid`)
+
+---
+
+## Flex 매핑 (공통)
+
+| 원본 | PRODUCT NAME | SPECIFICATION |
+|------|-------------|---------------|
+| S / Ｓ | S | Stiff-flex |
+| R / Ｒ | R | Regular-flex |
+| L / Ｌ | L (Women시 생략) | Ladies-flex |
+| A / Ａ | A | Senior-flex |
+| SR / ＳＲ | R(S) | Stiff-Regular |
+| X / Ｘ | X | Extra-Stiff-flex |
+| S200/S300/S400 | S | Stiff-flex |
+| R200/R300/R400 | R | Regular-flex |
+| X100/X200 | X | Extra-Stiff-flex |

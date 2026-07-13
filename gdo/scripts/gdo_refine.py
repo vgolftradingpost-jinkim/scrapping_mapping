@@ -328,10 +328,13 @@ def build_product_name(row):
     # Putter: 길이 표시
     length = str(row.get('length', '') or row.get('Length', '')).strip()
     if club_type == 'Putter' and length and length not in ('', '-', '計測項目外'):
-        try:
-            num_f = f'{float(length):.0f}"'
-        except:
-            num_f = f'{length}"'
+        if length == '可変':
+            num_f = 'Adjustable'
+        else:
+            try:
+                num_f = f'{float(length):.0f}"'
+            except:
+                num_f = f'{length}"'
 
     # Women + L -> flex 생략
     flex_display = '' if (gender == 'Women' and flex_short == 'L') else flex_short
@@ -401,10 +404,13 @@ def build_specification(row):
 
     # 3. 길이: Putter만 표시
     if club_type == 'Putter' and length and length not in ('', '-', '計測項目外'):
-        try:
-            spec_parts.append(f'{float(length):.1f}"')
-        except:
-            spec_parts.append(f'{length}"')
+        if length == '可変':
+            spec_parts.append('Adjustable length')
+        else:
+            try:
+                spec_parts.append(f'{float(length):.1f}"')
+            except:
+                spec_parts.append(f'{length}"')
 
     # 4. Wood/Hybrid: 번수 라벨
     club_num_label = get_club_number_label(number, club_type)

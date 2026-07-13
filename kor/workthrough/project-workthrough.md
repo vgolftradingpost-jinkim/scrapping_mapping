@@ -54,7 +54,7 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 | NO | 원본 패킹리스트의 No (Iron은 순번, Wedge는 `**`→빈칸) |
 | TYPE | 항상 `Iron Set` |
 | PRODUCT NAME | `{Brand} Iron Set / {Model}[ (year)] / {N}pcs / {Flex}` |
-| SPECIFICATION | `{ShaftModel} {Material} shaft, {N}pcs (#...), {flex-full}, {gender}'s right-handed` |
+| SPECIFICATION | `{ShaftModel} {Material} shaft, {flex-full}, {N}pcs (#...), {gender}'s right-handed` |
 | PRICE | `Price (won)` 정수 (KRW) |
 
 ### PRODUCT NAME 세부 규칙
@@ -63,6 +63,7 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 - **L flex → Women 간주**: Flex 표기 생략하고 끝에 `/ Women` 추가
 
 ### SPECIFICATION 세부 규칙
+- **조립 순서 (2026-07-12 정정)**: `{Shaft} shaft, {flex-full}, {N}pcs (#...), {gender}'s {hand}-handed` — **flex를 pcs보다 앞**에 배치(GDO/공통 규칙과 통일). 이전엔 `spec_parts=[shaft_disp, set_label]`로 pcs가 flex보다 앞이라 뒤바뀜 → `spec_parts=[shaft_disp]` 후 flex, pcs 순으로 append하도록 수정
 - 샤프트 표기 순서: **`{샤프트모델명} {소재} shaft`**
   - 예: `Dynamic Gold S200 Steel shaft`, `N.S.PRO 950R Steel shaft`
   - 샤프트 모델명이 없으면 소재만: `Graphite shaft` / `Steel shaft`
@@ -152,4 +153,5 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 
 1. **`.xls` 읽기**: 구형 xls 포맷이라 `xlrd` 필요
 2. **헤더 위치**: `패킹리스트` 시트 헤더는 2번째 행 → `header=1`
-3. **데이터 행 판별**: `Type` 컬럼 값 유무로 판단 (total 합계행/빈행 자동 제�
+3. **데이터 행 판별**: `Type` 컬럼 값 유무로 판단 (total 합계행/빈행 자동 제외)
+4. **타입 확장 시**: 현재 Iron 전용. Driver/Wood/Putter 등이 들어오면 `_get_num_field` 류 로직 추가 필요

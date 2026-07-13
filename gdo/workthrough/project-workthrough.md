@@ -353,9 +353,14 @@ Wood:     ALTA J CB shaft, Regular-flex, 3 wood, 15.0 degrees, Men's right-hande
 
 ---
 
-## 스크립트 수정 규칙 ⚠️ (v4.5 — 2026-06-04 정정)
+## 스크립트 수정 규칙 ⚠️ (v4.6 — 2026-07-12 추가)
 
-> **중요 정정**: 기존 "null 바이트 제거(`replace(b'\x00',b'')`) 필수" 규칙은 **삭제**.
+> **🚨 v4.6 (2026-07-12): Cowork `Edit`/`Write` 도구로 마운트 내 .py 수정 금지.**
+> 2026-07-12 GDO 작업에서 `Edit` 도구로 `gdo_refine.py`/`gdo_mapping.py`를 수정하자 **파일 끝(tail)이 잘려**(각각 `__main__`/`print` 문 중간에서 truncate) SyntaxError 발생. `__pycache__`의 stale `.pyc`도 read-only라 삭제 불가.
+> → 마운트 스크립트는 **오직 bash로만 수정**한다(아래 절차). bash 쓰기(`cp`, heredoc)와 `run_today.py`의 xlsx 저장은 정상 동작하므로 truncation은 `Edit`/`Write` 도구 경로 한정.
+> **복구법**: 이 폴더는 git 저장소 → `git show HEAD:gdo/scripts/파일.py > 대상`으로 pristine 복구 후, `git diff HEAD`로 의도한 변경만 있는지 확인.
+
+> **v4.5 (2026-06-04) 정정**: 기존 "null 바이트 제거(`replace(b'\x00',b'')`) 필수" 규칙은 **삭제**.
 > 2026-06-04 작업에서 이 명령이 정상 UTF-8 파일을 **0바이트로 손상**시킨 사고 발생.
 > 정상 파일에는 null 바이트 제거를 절대 적용하지 말 것. 대신 **수정 후 import 검증**으로 무결성을 확인한다.
 
@@ -380,6 +385,7 @@ cp 대상.py.tmp _verify.py && python3 -c "import _verify; print('OK')" && mv �
 ```
 
 **금지 사항:**
+- ❌ **Cowork `Edit`/`Write` 도구로 마운트 내 .py 수정** — 파일 끝 truncate 사고 (v4.6). bash 전용.
 - ❌ `python3 -c "open(p,'wb').write(open(p,'rb').read().replace(b'\x00',b''))"` — 정상 파일 손상 위험
 - ❌ 검증 없는 직접 덮어쓰기 — 블록 오타 시 데이터 유실
 - ✅ 수정 후 반드시 `import` 또는 `python3 -m py_compile`로 구문 검증

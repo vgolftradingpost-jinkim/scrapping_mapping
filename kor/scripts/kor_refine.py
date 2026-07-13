@@ -16,7 +16,7 @@ KOR INVOICE → Shopify 6컬럼 정제 스크립트
                     · L flex 또는 FLEX가 'L'로 시작 → Women 간주: Flex 생략 + '/ Women'
                     · FLEX에 'Left hand'/'Lefty' → '/ Lefty' (Flex 앞)
                     · XXIO 브랜드 + mp### 모델 → 'XXIO N' (mp_mapping, ÷100)
-  - SPECIFICATION : {ShaftModel} {Material} shaft, {N}pcs (#...), {flex-full}, {gender}'s {hand}-handed
+  - SPECIFICATION : {ShaftModel} {Material} shaft, {flex-full}, {N}pcs (#...), {gender}'s {hand}-handed
                     · 샤프트 모델명 없으면 '{Material} shaft' (소재만)
                     · 소재(Steel/Graphite)는 모델명 뒤, 'shaft' 바로 앞
   - Wedge(간단형) : PRODUCT NAME '{Brand} Wedge / {loft}.0°', SPEC '{loft}.0 degrees, Men's right-handed'
@@ -107,9 +107,10 @@ def build_iron_row(brand_raw, product_name_raw, flex_raw, price_raw, box='', no=
     shaft_disp = f"{shaft_name} {material} shaft" if shaft_name else f"{material} shaft"
     gender = "Women's" if women else "Men's"
     hand = 'left' if lefty else 'right'
-    spec_parts = [shaft_disp, set_label]
+    spec_parts = [shaft_disp]
     if flex_full:
         spec_parts.append(flex_full)
+    spec_parts.append(set_label)
     spec_parts.append(f"{gender} {hand}-handed")
     specification = ', '.join(spec_parts)
 
@@ -241,4 +242,11 @@ def process_file(input_path, output_path):
 
 if __name__ == '__main__':
     if len(sys.argv) >= 3:
-        result = pro
+        result = process_file(sys.argv[1], sys.argv[2])
+        if result is not None:
+            print("\n[미리보기 - 처음 10행]")
+            pd.set_option('display.max_colwidth', 60)
+            print(result[['type_', 'product_name']].head(10).to_string(index=False))
+    else:
+        print("사용법: python kor_refine.py <input.xls/xlsx> <output.xlsx>")
+        print('예시:   python kor_refine.py "../input/20260611 KOR INVOICE.xls" "../excel-results/KOR_Shopify_Ready_20260611.xlsx"')

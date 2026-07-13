@@ -19,7 +19,7 @@ JP_BRAND_MAP = {
     '本間ゴルフ': 'HONMA', 'タイトリスト': 'Titleist', 'ピン': 'PING',
     'ブリヂストン': 'Bridgestone', 'スリクソン': 'SRIXON', 'プロギア': 'PRGR',
     'ヨネックス': 'YONEX', 'リョーマ': 'RYOMA', 'クリーブランド': 'Cleveland',
-    'ウィルソン': 'Wilson', 'アダムス': 'Adams', 'カタナゴルフ': 'KATANA',
+    'ウィルソン': 'Wilson', 'ウイルソン': 'Wilson', 'アダムス': 'Adams', 'カタナゴルフ': 'KATANA',
     'キャスコ': 'KASCO', 'マルマン': 'Maruman', 'ダイワ': 'DAIWA',
     'スコッティキャメロン': 'Scotty Cameron', 'オデッセイ': 'Odyssey',
     'ナイキ': 'Nike', 'マジェスティゴルフ': 'Majesty', 'マジェスティ': 'Majesty',
