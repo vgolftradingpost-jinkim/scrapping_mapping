@@ -1,5 +1,6 @@
 """
 GolfPartner.jp Shopify 매핑 사전
+v2.6 (2026-07-18): JP_BRAND_MAP shared 단일화 (Wilson 표기변형/PXG 등 GDO 슈퍼셋 반영)
 v2.5 (2026-06-13): FLEX/COLOR 매핑을 shared/common base 로 단일화 (방식 B)
 v2.4 (2026-06-13): XXIO 샤프트 매핑을 shared/common/xxio.py 로 단일화
 v2.3 (2026-05-17): PUTTER_JP_MAP 추가 (Putter 일본어 번역)
@@ -14,19 +15,9 @@ from shared.common.xxio import XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft  
 from shared.common.flex import BASE_FLEX_SHORT, BASE_FLEX_FULL
 from shared.common.color import BASE_COLOR
 
-JP_BRAND_MAP = {
-    'コブラ': 'COBRA', 'キャロウェイ': 'Callaway', 'テーラーメイド': 'TaylorMade',
-    'ヤマハ': 'YAMAHA', 'ミズノ': 'Mizuno', 'ダンロップ': 'XXIO',
-    '本間ゴルフ': 'HONMA', 'タイトリスト': 'Titleist', 'ピン': 'PING',
-    'ブリヂストン': 'Bridgestone', 'スリクソン': 'SRIXON', 'プロギア': 'PRGR',
-    'ヨネックス': 'YONEX', 'リョーマ': 'RYOMA', 'クリーブランド': 'Cleveland',
-    'ウィルソン': 'Wilson', 'アダムス': 'Adams', 'カタナゴルフ': 'KATANA',
-    'キャスコ': 'KASCO', 'マルマン': 'Maruman', 'ダイワ': 'DAIWA',
-    'スコッティキャメロン': 'Scotty Cameron', 'オデッセイ': 'Odyssey',
-    'ナイキ': 'Nike', 'マジェスティゴルフ': 'Majesty', 'マジェスティ': 'Majesty',
-    'テーラーメード': 'TaylorMade', 'フォーティーン': 'FOURTEEN',
-    'アキラ': 'AKIRA', 'ジャンボ尾崎': 'Jumbo',
-}
+# JP_BRAND_MAP 는 shared.common.brand 로 단일화 (2026-07-18, GDO와 동일 슈퍼셋)
+from shared.common.brand import JP_BRAND_MAP, BRAND_EN_FIX, fix_brand_en  # noqa: F401
+from shared.common.brand import get_brand as shared_get_brand  # noqa: F401
 
 CLUB_TYPE_MAP = {
     'Fairway Wood': 'Wood', 'Driver': 'Driver', 'Utility': 'Hybrid',

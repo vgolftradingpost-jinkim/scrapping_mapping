@@ -32,6 +32,7 @@ from kor_mapping import (
     fix_brand, split_name, count_pcs, format_set_contents,
     parse_flex, get_flex_short, get_flex_full, apply_xxio_rule,
 )
+from shared.common.flex import resolve_flex_short
 
 SHEET_NAME = '패킹리스트'
 HEADER_ROW = 1   # 0-based: 2번째 행이 헤더 (Box NO / No / Type / Brand / ...)
@@ -87,6 +88,8 @@ def build_iron_row(brand_raw, product_name_raw, flex_raw, price_raw, box='', no=
         women = True
 
     flex_short = get_flex_short(flex)
+    if not women:
+        flex_short = resolve_flex_short(flex_short, 'Iron Set')  # 미상 → '??' (2026-07-18)
     flex_full = get_flex_full(flex_short)
 
     # ── PRODUCT NAME ──────────────────────────────
@@ -103,7 +106,7 @@ def build_iron_row(brand_raw, product_name_raw, flex_raw, price_raw, box='', no=
         product_name += ' / Women'
 
     # ── SPECIFICATION ─────────────────────────────
-    set_label = f"{n}pcs ({format_set_contents(setc)})" if setc else f"{n}pcs"
+    set_label = f"{n}pcs({format_set_contents(setc)})" if setc else f"{n}pcs"
     shaft_disp = f"{shaft_name} {material} shaft" if shaft_name else f"{material} shaft"
     gender = "Women's" if women else "Men's"
     hand = 'left' if lefty else 'right'
@@ -236,6 +239,17 @@ def process_file(input_path, output_path):
 
     df_out = pd.DataFrame(results)
     save_shopify_excel(df_out, output_path)
+    try:
+        from shared.common.validate import validate_file
+        issues = validate_file(output_path)
+        if issues:
+            print(f"⚠️ 출력 검증 경고 {len(issues)}건:")
+            for it in issues[:10]:
+                print("   -", it)
+        else:
+            print("출력 검증 통과 ✓")
+    except Exception as e:
+        print(f"검증 스킵: {e}")
     print(f"\n총 {len(results)}개 항목 처리 완료")
     return df_out
 

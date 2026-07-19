@@ -229,3 +229,36 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 | S200/S300/S400 | S | Stiff-flex |
 | R200/R300/R400 | R | Regular-flex |
 | X100/X200 | X | Extra-Stiff-flex |
+| 미상/판별불능/빈값 | ?? | ??-flex |
+
+**미상 flex 공통 규칙 (2026-07-18, shared/common/flex.py `resolve_flex_short`)**
+- Putter: flex 항상 미표기 (NAME/SPEC 모두)
+- Wedge: 있으면 그대로 반영(S/R/`Wedge-flex` 등), 미상/판별불능 → **미표기** (?? 아님)
+- 그 외: 미상 → `??` (NAME `/ ??`, SPEC `??-flex`)
+- GDO 원본 Flex `WEDGE` → NAME 생략, SPEC `Wedge-flex`만 표기 (gdo_mapping)
+
+---
+
+## 2026-07-18 리팩터링 (v5.0)
+
+### 규칙 변경 (3사 공통화)
+- **미상 flex → `??`**: Putter 제외(미표기), Wedge는 있으면 반영·미상 시 미표기(S 강제 폐지). `shared/common/flex.py resolve_flex_short()`
+- **세트구성 표기 통일**: `{N}pcs(#5,6,7,8,9,PW)` (GDO식). GPR `5I`→`5`, KOR `P/A/S`→`PW/AW/SW`. `shared/common/set_contents.py`
+- **브랜드 매핑 단일화**: `shared/common/brand.py` — JP_BRAND_MAP(GDO 슈퍼셋: ウイルソン/PXG 등 포함), BRAND_EN_FIX(KOR `Ping`→`PING` 등), get_brand(startswith 우선 + 부분매칭 fallback, `ピンク` 오탐 방어)
+- **Putter 규칙 통일**: flex·degrees 미표기, 可変→`Adjustable`/`Adjustable length` (GDO·GPR 공통)
+- **GDO degrees**: Iron Set/Putter 제외 (GPR과 통일)
+- **GPR 수정**: 빈 flex `-flex` 버그 해결, 모델명 끝 번수 제거 순서 수정(레프티 제거 후), XXIO 모델 판별불가 시 브랜드 중복 방지
+- **엑셀 스타일 통일**: 3사 모두 Arial/헤더 1F4E79/thin 테두리/데이터 셀 무배경
+
+### 회귀 테스트 (복구 완료)
+- 입력: `tests/fixtures/` (git 추적) — GDO_Raw_20260604 / GolfPartner_Bookmarks_20260517 / 20260625_Golfzary.xls
+- **규칙 변경 시 표준 절차**: ①`python tests/run_regression.py` 실패 확인 → ②diff 검토 → ③`--update-golden` → ④재실행 green 확인
+- **정제 작업 완료 시마다 회귀 테스트 1회 실행**
+
+### 출력 자동 검증 (`shared/common/validate.py`)
+- 각 refine 스크립트 말미 자동 실행: 일본어 잔존/nan/단독 -flex/미처리 마커/TYPE/PRICE/SPEC 어미 점검
+- 단독 실행: `python shared/common/validate.py <output.xlsx>`
+
+### 기타
+- `requirements.txt` 추가 (pandas/openpyxl/xlrd)
+- `gdo_save_raw.py` → LEGACY 표기 (run_today.py로 대체)

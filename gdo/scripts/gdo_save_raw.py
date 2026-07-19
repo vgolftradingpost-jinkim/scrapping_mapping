@@ -1,3 +1,4 @@
+"""[LEGACY] run_today.py로 대체됨 (2026-07-18). 참고용으로만 보관."""
 """
 GDO 수집 데이터 → 원본 Excel 저장 스크립트
 사용법: python gdo_save_raw.py  (데이터가 이 파일에 내장됨)

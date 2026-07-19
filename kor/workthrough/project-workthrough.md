@@ -155,3 +155,13 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 2. **헤더 위치**: `패킹리스트` 시트 헤더는 2번째 행 → `header=1`
 3. **데이터 행 판별**: `Type` 컬럼 값 유무로 판단 (total 합계행/빈행 자동 제외)
 4. **타입 확장 시**: 현재 Iron 전용. Driver/Wood/Putter 등이 들어오면 `_get_num_field` 류 로직 추가 필요
+
+---
+
+## 2026-07-18 규칙 변경 (v5.0 공통화)
+
+- **미상 flex → `??`**: FLEX 셀 판별 실패 시 NAME `/ ??`, SPEC `??-flex` (`shared/common/flex.py resolve_flex_short`)
+- **세트구성 표준화**: `6pcs (#7,8,9,P,A,S)` → `6pcs(#7,8,9,PW,AW,SW)` — P→PW, A→AW, S→SW (`shared/common/set_contents.py`)
+- **브랜드 casing**: `Ping`→`PING` 등 `shared/common/brand.py BRAND_EN_FIX` 적용
+- **출력 검증**: `shared/common/validate.py`가 kor_refine 말미 자동 실행
+- 정제 후 `python tests/run_regression.py` 1회 실행 (fixtures: `tests/fixtures/20260625_Golfzary.xls`)

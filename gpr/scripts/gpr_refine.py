@@ -14,8 +14,10 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 import os
 sys.path.insert(0, os.path.dirname(__file__))
 from gpr_mapping import (JP_BRAND_MAP, CLUB_TYPE_MAP, FLEX_SHORT_MAP,
-                          FLEX_FULL_MAP, COLOR_MAP, PUTTER_JP_MAP, NUMBER_NORMALIZE, TYPE_NORMALIZE,
-                          XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft)
+                          FLEX_FULL_MAP, COLOR_MAP, PUTTER_JP_MAP, NUMBER_NORMALIZE,
+                          XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft, shared_get_brand)
+from shared.common.flex import resolve_flex_short
+from shared.common.set_contents import normalize_club_token
 
 # ============================================================
 # 핵심 변환 함수
@@ -64,16 +66,11 @@ def translate_putter_jp(text):
     return t
 
 def get_brand(name_jp):
-    """일본어 상품명에서 브랜드 추출"""
-    name_nfkc = normalize_fw(name_jp)
-    if 'SRIXON' in name_nfkc:
-        return 'SRIXON'
-    for jp, en in JP_BRAND_MAP.items():
-        if name_jp.startswith(jp):
-            return en
-    if 'ダンロップ' in name_jp or 'Dunlop' in name_nfkc:
-        return 'XXIO'
-    if 'XXIO' in name_jp:
+    """일본어 상품명에서 브랜드 추출 (shared 부분 문자열 매칭, 2026-07-18)"""
+    b = shared_get_brand(name_jp)
+    if b:
+        return b
+    if 'Dunlop' in normalize_fw(name_jp):
         return 'XXIO'
     return ''
 
@@ -96,11 +93,13 @@ def get_model(name_jp, name_en, brand_en, club_type, number, shaft=''):
         if shaft_model:
             return shaft_model
         if year_str:
+            # 연도 있으면 'XXIO (YYYY)' 형태 유지 (세대 추정 불가 시 연도로 구분)
             base_model = "XXIO" + year_str
             if color_suffix:
                 base_model += f" {color_suffix}"
             return base_model
-        return "XXIO" + (f" {color_suffix}" if color_suffix else "")
+        # 세대 판별 불가: 브랜드 중복('XXIO ... / XXIO') 방지 위해 색상만 반환
+        return color_suffix
 
     model = normalize_fw(name_jp).strip()
 
@@ -112,7 +111,6 @@ def get_model(name_jp, name_en, brand_en, club_type, number, shaft=''):
     for b in [brand_en, 'Golf', 'GOLF']:
         model = re.sub(r'^\s*' + re.escape(b) + r'\s*', '', model, flags=re.IGNORECASE).strip()
 
-    model = re.sub(r'\s+\d+[WHIUSP]$', '', model, flags=re.IGNORECASE).strip()
     model = re.sub(r'\d+\.?\d*°', '', model).strip()
     model = re.sub(r'[（(][^）)]*[）)]', '', model).strip()
     model = re.sub(r'(レディース|レディス)', '', model).strip()
@@ -120,6 +118,8 @@ def get_model(name_jp, name_en, brand_en, club_type, number, shaft=''):
     model = re.sub(r'\s*レフティ\s*', ' ', model).strip()
     model = re.sub(r'(フェアウェイウッド|ドライバー|アイアンセット|アイアン|ウェッジ|パター|ユーティリティ)', '', model).strip()
     model = re.sub(r'\s+', ' ', model).strip()
+    # 끝자리 번수 제거는 레프티/클럽종별 단어 제거 후에 수행 (2026-07-18 순서 수정)
+    model = re.sub(r'\s+\d+[WHIUSP]$', '', model, flags=re.IGNORECASE).strip()
     model = translate_colors(model)
     # 나카텐(・) 중점 처리: 영문 모델명에서 점으로 변환
     model = model.replace('・', '.')
@@ -147,7 +147,9 @@ def parse_set_contents_gpr(pset_raw, full=True):
     if cnt == 0:
         return ''
     if full:
-        return f"{cnt}pcs({', '.join(items)})"
+        # 표준 형식 (2026-07-18 3사 통일): 8pcs(#5,6,7,8,9,PW,AW,SW)
+        toks = [normalize_club_token(i) for i in items]
+        return f"{cnt}pcs(#{','.join(toks)})"
     else:
         return f"{cnt}pcs"
 
@@ -164,6 +166,9 @@ def get_number_field(number, loft_angle, club_type, product_set, shaft_length=''
         loft_f = 0.0
 
     if club_type == 'Putter':
+        # 可変(조절식) → Adjustable (2026-07-18, GDO와 통일)
+        if '可変' in str(shaft_length) or '可変' in num_raw:
+            return 'Adjustable'
         # shaft_length 필드 우선 사용
         try:
             plen = float(str(shaft_length).strip())
@@ -235,7 +240,7 @@ def build_product_name(row):
     club_type_raw = str(row.get('club_type', ''))
     type_en       = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
     flex_raw  = str(row.get('mfr_flex', '')).strip()
-    flex      = FLEX_SHORT_MAP.get(flex_raw, flex_raw)
+    flex      = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), type_en)
     number    = str(row.get('number', '')).strip()
     loft      = str(row.get('loft_angle', '')).strip()
     pset      = str(row.get('product_set', '')).strip()
@@ -247,7 +252,7 @@ def build_product_name(row):
     gender   = get_gender(name_jp_str, name_en_str, flex)
     is_lefty = get_lefty(name_jp_str, name_en_str)
 
-    flex_display = '' if (gender == 'Women' and flex == 'L') else flex
+    flex_display = '' if (gender == 'Women' and flex == 'L') or flex == 'Wedge' else flex
 
     # Putter: flex 표시 없음
     if type_en == 'Putter':
@@ -255,6 +260,8 @@ def build_product_name(row):
     else:
         extra = ['Lefty', flex_display] if is_lefty else [flex_display]
 
+    if model.strip().lower() == str(brand).strip().lower():
+        model = ''  # 브랜드 중복 방지 (예: 'XXIO ... / XXIO')
     parts = [f"{brand} {type_en}", model, num_f] + extra
     parts = [p.strip() for p in parts if p.strip() and p.strip() not in ['0.00','0','-','nan']]
     result = ' / '.join(parts)
@@ -267,14 +274,14 @@ def build_specification(row):
     name_jp_str   = str(row.get('name_jp', ''))
     name_en_str   = str(row.get('name_en', ''))
     shaft         = str(row.get('shaft', '')).strip()
+    club_type_raw = str(row.get('club_type', ''))
+    club_type     = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
     flex_raw      = str(row.get('mfr_flex', '')).strip()
-    flex          = FLEX_SHORT_MAP.get(flex_raw, flex_raw)
-    flex_f        = FLEX_FULL_MAP.get(flex, flex + '-flex')
+    flex          = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), club_type)
+    flex_f        = FLEX_FULL_MAP.get(flex, (flex + '-flex') if flex else '')
     loft          = str(row.get('loft_angle', '')).strip()
     length        = str(row.get('shaft_length', '')).strip()
     number        = str(row.get('number', '')).strip()
-    club_type_raw = str(row.get('club_type', ''))
-    club_type     = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
     pset          = str(row.get('product_set', '')).strip()
 
     try:
@@ -300,13 +307,16 @@ def build_specification(row):
     else:
         parts = ["Pure stock shaft"]
 
-    # ① flex — Putter 제외
-    if club_type != 'Putter':
+    # ① flex — Putter 제외, 빈 값 생략
+    if club_type != 'Putter' and flex_f:
         parts.append(flex_f)
 
-    # ② Putter: 길이 표시
-    if club_type == 'Putter' and len_f > 0:
-        parts.append(f'{len_f:.1f}"')
+    # ② Putter: 길이 표시 (可変 → Adjustable length)
+    if club_type == 'Putter':
+        if '可変' in length:
+            parts.append('Adjustable length')
+        elif len_f > 0:
+            parts.append(f'{len_f:.1f}"')
 
     # ③ Wood/Hybrid: 번수 라벨
     club_num_label = get_club_number_label(number, club_type)
@@ -406,6 +416,17 @@ def process_file(input_path, output_path):
         })
     df_out = pd.DataFrame(results)
     save_shopify_excel(df_out, output_path)
+    try:
+        from shared.common.validate import validate_file
+        issues = validate_file(output_path)
+        if issues:
+            print(f"⚠️ 출력 검증 경고 {len(issues)}건:")
+            for it in issues[:10]:
+                print("   -", it)
+        else:
+            print("출력 검증 통과 ✓")
+    except Exception as e:
+        print(f"검증 스킵: {e}")
     return df_out
 
 if __name__ == '__main__':

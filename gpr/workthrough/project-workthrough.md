@@ -490,3 +490,15 @@ shaft_map = {**dict_from_first_half, **dict_from_second_half}
 | v3.1 | 2026-04-26 | **gpr_mapping.py**: FLEX_SHORT_MAP에 S200/S300/R200/R300/X100/X200 추가, NUMBER_NORMALIZE에 전각 문자(１Ｗ→1W 등) 추가; **gpr_refine.py**: Wood `7W(23.0°)` 형식, Driver 로프트만 표시, Iron Set NAME `6pcs`만, Iron Set SPEC `6pcs(7I,8I...)` 전체 구성 반영, SPEC 순서 수정, Iron Set SPEC degrees 삭제, XXIO 모델명 fallback 수정, Women's right-handed 마지막 고정; 폴더명 경로 일괄 정정(`shopify-mapping` → `04 scrapping_mapping`); `GolfPartner_Bookmarks_20260421.xlsx` → `GPR_Shopify_Ready_20260421_new.xlsx` 정제 완료 (46개 상품) |
 | v3.2 | 2026-05-17 | **gpr_mapping.py**: `XXIO_SHAFT_MODEL_MAP`에 `('mp400', 'XXIO 4')` 추가, `get_xxio_model_from_shaft()`에 NFKC 정규화 적용 (전각 샤프트명 처리); **project-workthrough.md**: 브라우저→bash shaft_map 전달 방법, Edit 도구 null byte 위험 경고, `__pycache__` 캐시 우회 방법, XXIO MP400 이슈 해결 문서화; `GolfPartner_Bookmarks_20260517.xlsx` → `GPR_Shopify_Ready_20260517.xlsx` 정제 완료 (85개 상품) |
 | v4.0 | 2026-05-17 | **Putter 처리 전면 수정**: ① `gpr_mapping.py`에 `PUTTER_JP_MAP` 추가 (スモールスラント→Small Slant, クランクネック→Crank Neck, スチール→Steel 등 18개 항목); ② `gpr_refine.py`에 `translate_putter_jp()` 함수 추가, `get_model()`에 Putter 전용 일본어 번역 적용, `get_number_field()`에 Putter 길이(shaft_length→34") 추출 로직 추가, `build_product_name()`에서 Putter flex 표시 제거, `build_specification()`에서 Putter flex·degrees 생략; ③ `clean_shaft_name()`에 スチール→Steel 등 소재명 번역, オリジナル→Original 추가; ④ `parse_set_contents_gpr()`에 세트구성 내 ウェッジ→W 번역; ⑤ `get_model()`에 나카텐(・)→점(.) 변환; 일본어 잔여 0건 달성 |
+
+---
+
+## 2026-07-18 규칙 변경 (v5.0 공통화)
+
+- **빈 flex `-flex` 버그 수정**: 미상 flex → NAME `/ ??`, SPEC `??-flex` (`shared/common/flex.py resolve_flex_short`)
+- **Wedge flex**: 있으면 반영, 미상 → 미표기 / **Putter**: flex 미표기 + 可変 → `Adjustable`/`Adjustable length` (GDO와 통일)
+- **세트구성 표준화**: `8pcs(5I, 6I, ...)` → `8pcs(#5,6,7,8,9,PW,AW,SW)` (`shared/common/set_contents.py`)
+- **브랜드**: `shared/common/brand.py`로 단일화 — Wilson 표기변형(ウイルソン)/PXG 등 GDO 슈퍼셋 반영, get_brand 부분매칭 지원
+- **모델명 추출 순서 수정**: 레프티/클럽종별 제거 후 끝자리 번수 제거 (`F-HT 7W` 잔존 버그 해결), XXIO 판별불가 시 브랜드 중복 방지
+- **출력 검증**: `shared/common/validate.py`가 gpr_refine 말미 자동 실행
+- 정제 후 `python tests/run_regression.py` 1회 실행

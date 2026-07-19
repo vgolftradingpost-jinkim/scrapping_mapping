@@ -13,6 +13,13 @@ KOR INVOICE → Shopify 데이터 정제 매핑 사전
 ※ 기존 GFD(Vancouver rev) 형식과 다른 신규 입력 형식 전용 매핑.
 """
 
+import os as _os, sys as _sys
+_ROOT = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), '..', '..'))
+if _ROOT not in _sys.path:
+    _sys.path.insert(0, _ROOT)
+from shared.common.brand import fix_brand_en          # 영문 브랜드 casing 표준화
+from shared.common.set_contents import normalize_club_token  # P→PW, A→AW, S→SW
+
 # ============================================================
 # 플렉스 약자 / 정식 영문 매핑
 # ============================================================
@@ -53,11 +60,10 @@ import re
 
 
 def fix_brand(brand_raw):
-    """브랜드명 표준화 (대문자 → 표준 표기)"""
+    """브랜드명 표준화 (shared BRAND_EN_FIX, 2026-07-18: Ping→PING 등)"""
     b = str(brand_raw).strip()
-    if b.lower() == 'xxio':
-        return 'XXIO'
-    return BRAND_FIX_MAP.get(b.upper(), b)
+    fixed = fix_brand_en(b)
+    return BRAND_FIX_MAP.get(b.upper(), fixed)
 
 
 def apply_xxio_rule(brand, model):
@@ -110,11 +116,11 @@ def count_pcs(set_contents_str):
 
 
 def format_set_contents(set_contents_str):
-    """'5,6,7,8,9,P' → '#5,6,7,8,9,P' (첫 항목에만 # 부착)"""
-    parts = [p.strip() for p in set_contents_str.split(',') if p.strip()]
+    """'5,6,7,8,9,P' → '#5,6,7,8,9,PW' (표준 토큰, 2026-07-18 3사 통일)"""
+    parts = [normalize_club_token(p) for p in set_contents_str.split(',') if p.strip()]
     if not parts:
         return ''
-    return ','.join(['#' + parts[0]] + parts[1:])
+    return '#' + ','.join(parts)
 
 
 def parse_flex(flex_raw):

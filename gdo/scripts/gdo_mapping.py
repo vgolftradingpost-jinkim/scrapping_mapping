@@ -1,5 +1,6 @@
 """
 GDO Shopify 매핑 사전
+v1.6 - JP_BRAND_MAP/get_brand 를 shared/common/brand 로 단일화 (2026-07-18)
 v1.5 - FLEX/COLOR 매핑을 shared/common base + GDO override 로 단일화 (방식 B)
 v1.4 - XXIO 샤프트 매핑을 shared/common/xxio.py 로 단일화
 v1.3 - 반각가타카나 영어 번역 추가, Putter 모델명 중복 제거 강화
@@ -13,21 +14,8 @@ from shared.common.xxio import XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft  
 from shared.common.flex import BASE_FLEX_SHORT, BASE_FLEX_FULL
 from shared.common.color import BASE_COLOR
 
-JP_BRAND_MAP = {
-    'コブラ': 'COBRA', 'キャロウェイ': 'Callaway', 'テーラーメイド': 'TaylorMade',
-    'ヤマハ': 'YAMAHA', 'ミズノ': 'Mizuno', 'ダンロップ': 'XXIO',
-    '本間ゴルフ': 'HONMA', 'タイトリスト': 'Titleist', 'ピン': 'PING',
-    'ブリヂストン': 'Bridgestone', 'スリクソン': 'SRIXON', 'プロギア': 'PRGR',
-    'ヨネックス': 'YONEX', 'リョーマ': 'RYOMA', 'クリーブランド': 'Cleveland',
-    'ウィルソン': 'Wilson', 'ウイルソン': 'Wilson', 'アダムス': 'Adams', 'カタナゴルフ': 'KATANA',
-    'キャスコ': 'KASCO', 'マルマン': 'Maruman', 'ダイワ': 'DAIWA',
-    'スコッティキャメロン': 'Scotty Cameron', 'オデッセイ': 'Odyssey',
-    'ナイキ': 'Nike', 'マジェスティゴルフ': 'Majesty', 'マジェスティ': 'Majesty',
-    'テーラーメード': 'TaylorMade', 'フォーティーン': 'FOURTEEN',
-    'アキラ': 'AKIRA', 'ジャンボ尾崎': 'Jumbo', 'ゼクシオ': 'XXIO',
-    'ボーケイ': 'Titleist', 'アクシスワン': 'Axis1', '三菱ケミカル': 'Mitsubishi',
-    'ピーエックスジー': 'PXG',
-}
+# JP_BRAND_MAP / get_brand 는 shared.common.brand 로 단일화 (2026-07-18)
+from shared.common.brand import JP_BRAND_MAP, BRAND_EN_FIX, fix_brand_en, get_brand  # noqa: F401
 
 CLUB_TYPE_JP_MAP = {
     'ドライバー':       'Driver',
@@ -50,14 +38,6 @@ CLUB_TYPE_JP_MAP = {
     'Putter':      'Putter',
     'Shaft':       'Shaft',
 }
-
-def get_brand(name_jp):
-    if not name_jp:
-        return ''
-    for jp, en in JP_BRAND_MAP.items():
-        if jp in str(name_jp):
-            return en
-    return ''
 
 def get_club_type(name_jp, set_contents=''):
     name = str(name_jp)
@@ -91,11 +71,13 @@ def get_club_type(name_jp, set_contents=''):
 # 공통 base + GDO 고유 키 (判別不能/設定無/WEDGE/ULTRA 등)
 FLEX_SHORT_MAP = {
     **BASE_FLEX_SHORT,
-    '設定無': '', '判別不能': '??', 'WEDGE': '??', 'ULTRA': '??',
+    # WEDGE = 웨지 전용 flex 표기 (2026-07-18: '??'가 아닌 실제 flex로 반영)
+    '設定無': '', '判別不能': '??', 'WEDGE': 'Wedge', 'ULTRA': '??',
 }
 FLEX_FULL_MAP = {
     **BASE_FLEX_FULL,
     '??': '??-flex',
+    'Wedge': 'Wedge-flex',
 }
 
 # 일본어(반각·전각 가타카나, 한자) → 영어 번역 사전

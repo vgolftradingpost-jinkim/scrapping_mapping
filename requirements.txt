@@ -1,0 +1,4 @@
+# scrapping_mapping 파이프라인 의존성 (2026-07-18)
+pandas>=2.0
+openpyxl>=3.1
+xlrd>=2.0    # KOR .xls 입력용

@@ -495,3 +495,16 @@ cp 대상.py.tmp _verify.py && python3 -c "import _verify; print('OK')" && mv �
 - [ ] 수집 날짜 기반 필터링 (販売開始日 기준)
 - [ ] 상품 이미지 URL 추출 추가
 - [ ] 매핑 규칙 확장 (추가 브랜드 대응)
+
+---
+
+## 2026-07-18 규칙 변경 (v5.0 공통화)
+
+- **미상 flex → `??`**: 빈값/判別不能 → NAME `/ ??`, SPEC `??-flex` (`shared/common/flex.py resolve_flex_short`)
+- **Wedge flex**: 있으면 그대로 반영(S/R 등). 원본 `WEDGE` → NAME 생략, SPEC `Wedge-flex`만. 미상 → 미표기 (기존 S 강제 폐지)
+- **Putter**: flex·degrees 미표기 (기존 규칙 명시화)
+- **degrees**: Iron Set/Putter 제외 (GPR과 통일)
+- **브랜드**: `shared/common/brand.py`로 단일화 (get_brand: startswith 우선 + 부분매칭, ピンク 오탐 방어)
+- **엑셀 스타일**: 3사 통일 (Arial, 헤더 1F4E79, thin 테두리, 데이터 셀 무배경)
+- **출력 검증**: `shared/common/validate.py`가 gdo_refine 말미 자동 실행
+- 정제 후 `python tests/run_regression.py` 1회 실행 (규칙 변경 시 diff 검토 → `--update-golden`)

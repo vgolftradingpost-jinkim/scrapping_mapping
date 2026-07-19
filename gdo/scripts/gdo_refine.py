@@ -13,6 +13,7 @@ from gdo_mapping import (
     NUMBER_NORMALIZE, LEFT_RIGHT_MAP, parse_set_contents,
     XXIO_SHAFT_MODEL_MAP, translate_jp_words, deduplicate_model
 )
+from shared.common.flex import resolve_flex_short
 
 # ============================================================
 # 유틸리티
@@ -308,9 +309,7 @@ def build_product_name(row):
     club_type = get_club_type(name_jp, set_cont)
     type_display = club_type
 
-    flex_short = FLEX_SHORT_MAP.get(flex_raw, flex_raw)
-    if club_type == 'Wedge' and flex_short in ('設定無', '判別不能', '??', ''):
-        flex_short = 'S'
+    flex_short = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), club_type)
     gender     = get_gender(name_jp, flex_short)
     left_right = str(row.get('left_right', '') or row.get('Left/Right', ''))
     is_lefty   = get_lefty(name_jp, left_right)
@@ -336,8 +335,8 @@ def build_product_name(row):
             except:
                 num_f = f'{length}"'
 
-    # Women + L -> flex 생략
-    flex_display = '' if (gender == 'Women' and flex_short == 'L') else flex_short
+    # Women + L -> flex 생략 / Wedge-flex는 NAME 생략, SPEC에만 표기 (2026-07-18)
+    flex_display = '' if (gender == 'Women' and flex_short == 'L') or flex_short == 'Wedge' else flex_short
 
     # Lefty -> flex 앞에 삽입
     extra = ['Lefty', flex_display] if is_lefty else [flex_display]
@@ -371,13 +370,8 @@ def build_specification(row):
     left_right = str(row.get('left_right', '') or row.get('Left/Right', ''))
     number     = str(row.get('number',  '') or row.get('Number',  '')).strip()
 
-    flex_short = FLEX_SHORT_MAP.get(flex_raw, flex_raw)
     club_type  = get_club_type(name_jp, set_cont)
-    if club_type == 'Wedge' and flex_short in ('設定無', '判別不能', '??', ''):
-        flex_short = 'S'
-    # nan/None 문자열인 경우 flex 비움
-    if flex_short.lower() in ('nan', 'none', ''):
-        flex_short = ''
+    flex_short = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), club_type)
     flex_full  = FLEX_FULL_MAP.get(flex_short, flex_short + '-flex' if flex_short else '')
     gender     = get_gender(name_jp, flex_short)
     is_lefty   = get_lefty(name_jp, left_right)
@@ -417,8 +411,9 @@ def build_specification(row):
     if club_num_label:
         spec_parts.append(club_num_label)
 
-    # 5. 로프트: 항상 소숫점 1자리 (nan 명시적 체크)
-    if loft and loft.lower() not in ('', '-', '計測項目外', 'nan', 'none'):
+    # 5. 로프트: 항상 소숫점 1자리 (nan 명시적 체크, Iron Set/Putter 제외)
+    if (club_type not in ('Iron Set', 'Putter')
+            and loft and loft.lower() not in ('', '-', '計測項目外', 'nan', 'none')):
         try:
             loft_val = float(loft)
             if not math.isnan(loft_val):
@@ -450,26 +445,39 @@ def build_specification(row):
 # Excel 저장
 # ============================================================
 def save_shopify_excel(df_out, output_path):
+    """공통 스타일 (GPR/KOR과 동일): Arial, 헤더 1F4E79, thin 테두리, 데이터 셀 무배경"""
+    from openpyxl.styles import Border, Side
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = 'Shopify_Ready'
 
+    thin = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    hdr_font = Font(name='Arial', bold=True, color='FFFFFF', size=11)
+    hdr_fill = PatternFill('solid', start_color='1F4E79')
+    no_fill = PatternFill(fill_type=None)
+    data_font = Font(name='Arial', size=10)
+    center = Alignment(horizontal='center', vertical='center')
+    left = Alignment(horizontal='left', vertical='center', wrap_text=True)
+
     headers = ['PRODUCT CODE', 'TYPE', 'PRODUCT NAME', 'SPECIFICATION', 'PRICE']
-    header_fill = PatternFill('solid', fgColor='1A3A5C')
-    for col_idx, h in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col_idx, value=h)
-        cell.fill = header_fill
-        cell.font = Font(bold=True, color='FFFFFF', size=10)
-        cell.alignment = Alignment(horizontal='center', vertical='center')
+    col_widths = [18, 12, 65, 80, 10]
+    for ci, (h, w) in enumerate(zip(headers, col_widths), 1):
+        cell = ws.cell(row=1, column=ci, value=h)
+        cell.font = hdr_font; cell.fill = hdr_fill
+        cell.alignment = center; cell.border = border
+        ws.column_dimensions[cell.column_letter].width = w
+    ws.row_dimensions[1].height = 22
 
-    for row_idx, row in df_out.iterrows():
-        for col_idx, col in enumerate(headers, 1):
-            cell = ws.cell(row=row_idx + 2, column=col_idx, value=row.get(col, ''))
-            cell.alignment = Alignment(vertical='center', wrap_text=col == 'SPECIFICATION')
+    for ri, row in enumerate(df_out.itertuples(index=False), 2):
+        values = list(row)
+        for ci, val in enumerate(values, 1):
+            cell = ws.cell(row=ri, column=ci, value=val)
+            cell.font = data_font; cell.border = border
+            cell.fill = no_fill
+            cell.alignment = center if ci in [1, 2, 5] else left
+        ws.row_dimensions[ri].height = 30
 
-    col_widths = [16, 12, 55, 70, 10]
-    for i, w in enumerate(col_widths, 1):
-        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
     ws.freeze_panes = 'A2'
     wb.save(output_path)
     print(f"저장 완료: {output_path}")
@@ -519,6 +527,17 @@ def process_file(input_path, output_path):
 
     df_out = pd.DataFrame(results)
     save_shopify_excel(df_out, output_path)
+    try:
+        from shared.common.validate import validate_file
+        issues = validate_file(output_path)
+        if issues:
+            print(f"⚠️ 출력 검증 경고 {len(issues)}건:")
+            for it in issues[:10]:
+                print("   -", it)
+        else:
+            print("출력 검증 통과 ✓")
+    except Exception as e:
+        print(f"검증 스킵: {e}")
     return df_out
 
 if __name__ == '__main__':
