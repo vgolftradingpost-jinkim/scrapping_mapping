@@ -29,7 +29,10 @@ CLUB_TYPE_MAP = {
 
 # FLEX/COLOR: 공통 base 사용 (GPR 고유 키 없음)
 FLEX_SHORT_MAP = dict(BASE_FLEX_SHORT)
+# GPR 고유: WEDGE 전용 flex (NAME 생략, SPEC 'Wedge-flex') — GDO와 통일 (2026-08-02)
+FLEX_SHORT_MAP.update({'WEDGE': 'Wedge', 'WEDGE FLEX': 'Wedge'})
 FLEX_FULL_MAP  = dict(BASE_FLEX_FULL)
+FLEX_FULL_MAP['Wedge'] = 'Wedge-flex'
 COLOR_MAP      = dict(BASE_COLOR)
 
 # Putter 모델명 및 샤프트 관련 일본어 번역 (NFKC 정규화 후 적용)
@@ -52,6 +55,33 @@ PUTTER_JP_MAP = {
     'ニューポート': 'NEWPORT',
     'マレット': 'MALLET',
     'ミッドマレット': 'MID MALLET',
+}
+
+# 모델명/샤프트명 일반 일본어 번역 (마감/재질/형상) — 긴 키 우선 (2026-08-02 추가)
+MODEL_JP_MAP = {
+    'ツアーサテン': 'Tour Satin',
+    'ツアークロム': 'Tour Chrome',
+    'ツアーサティン': 'Tour Satin',
+    'ミルキークロム': 'Milky Chrome',
+    'キャビティバック': 'Cavity Back',
+    'ブラックサテン': 'Black Satin',
+    'ブラッククロム': 'Black Chrome',
+    'ウェイトフロー': 'Weight Flow',
+    'ヴィンテージ': 'Vintage',
+    'ビンテージ': 'Vintage',
+    'ノーメッキ': 'Raw',
+    'オイルカン': 'Oil Can',
+    'ガンメタル': 'Gunmetal',
+    'ブラッシュド': 'Brushed',
+    'サティン': 'Satin',
+    'サテン': 'Satin',
+    'クローム': 'Chrome',
+    'クロム': 'Chrome',
+    'ミルキー': 'Milky',
+    'キャビティ': 'Cavity',
+    'ニッケル': 'Nickel',
+    'マット': 'Matte',
+    'ツアー': 'Tour',
 }
 
 # XXIO_SHAFT_MODEL_MAP / get_xxio_model_from_shaft 는 shared.common.xxio 에서 import (상단 참조)

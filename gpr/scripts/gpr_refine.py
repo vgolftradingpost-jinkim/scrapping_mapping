@@ -14,10 +14,11 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 import os
 sys.path.insert(0, os.path.dirname(__file__))
 from gpr_mapping import (JP_BRAND_MAP, CLUB_TYPE_MAP, FLEX_SHORT_MAP,
-                          FLEX_FULL_MAP, COLOR_MAP, PUTTER_JP_MAP, NUMBER_NORMALIZE,
+                          FLEX_FULL_MAP, COLOR_MAP, PUTTER_JP_MAP, MODEL_JP_MAP, NUMBER_NORMALIZE,
                           XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft, shared_get_brand)
 from shared.common.flex import resolve_flex_short
 from shared.common.set_contents import normalize_club_token
+from shared.common.hybrid import hybrid_number_from_loft
 
 # ============================================================
 # 핵심 변환 함수
@@ -33,6 +34,9 @@ def clean_shaft_name(shaft):
     s = re.sub(r'\s*[（(]\s*(フェアウェイ|フェアウェイウッド|アイアン|ドライバー|ユーティリティ|DR|HB|FW|IR|UT)\s*[）)]', '', s).strip()
     s = re.sub(r'\s*(アイアン用|ドライバー用|フェアウェイ用|ハイブリッド用)', '', s).strip()
     s = re.sub(r'\s*[（(]\d{4}[）)]', '', s).strip()
+    s = re.sub(r'\s*\d{4}\s*年', ' ', s).strip()   # 샤프트명 내 연도 표기 제거 (2026-08-02)
+    for _jp, _en in MODEL_JP_MAP.items():
+        s = s.replace(_jp, _en)
     s = re.sub(r'^[）)]\s*', '', s).strip()
     s = re.sub(r'(ボルドー|ブラック|ホワイト|レッド|ブルー|ゴールド|ネイビー|グリーン|オレンジ|ピンク|パープル|シルバー)', '', s).strip()
     s = re.sub(r'(純正特注シャフト|リシャフト|純正シャフト|特注シャフト)', 'Custom shaft', s).strip()
@@ -53,6 +57,13 @@ def translate_colors(text):
     for jp, en in COLOR_MAP.items():
         text = text.replace(jp, en)
     return text
+
+def translate_model_jp(text):
+    """모델명 일반 일본어(마감/재질/형상) -> 영문 변환 (2026-08-02)"""
+    t = normalize_fw(text)
+    for jp, en in MODEL_JP_MAP.items():
+        t = t.replace(normalize_fw(jp), en)
+    return re.sub(r'\s+', ' ', t).strip()
 
 def translate_putter_jp(text):
     """Putter 모델명 일본어 -> 영문 변환 (NFKC 정규화 후 적용)"""
@@ -120,7 +131,14 @@ def get_model(name_jp, name_en, brand_en, club_type, number, shaft=''):
     model = re.sub(r'\s+', ' ', model).strip()
     # 끝자리 번수 제거는 레프티/클럽종별 단어 제거 후에 수행 (2026-07-18 순서 수정)
     model = re.sub(r'\s+\d+[WHIUSP]$', '', model, flags=re.IGNORECASE).strip()
+    model = translate_model_jp(model)
     model = translate_colors(model)
+    # 로프트 제거 후 남는 고아 슬래시 정리 (2026-08-02)
+    # 슬래시 주변에 공백이 있는 경우만 정리 ('BLACK/WHITE' 같은 정당한 슬래시는 보존)
+    model = re.sub(r'\s+/\s*', ' ', model)
+    model = re.sub(r'\s*/\s+', ' ', model)
+    model = re.sub(r'\s*/\s*$', '', model)
+    model = re.sub(r'\s+', ' ', model).strip()
     # 나카텐(・) 중점 처리: 영문 모델명에서 점으로 변환
     model = model.replace('・', '.')
 
@@ -164,6 +182,10 @@ def get_number_field(number, loft_angle, club_type, product_set, shaft_length=''
         loft_f = float(loft_angle)
     except:
         loft_f = 0.0
+
+    # Hybrid: 원본 番手 무시하고 로프트 도수에서 번수 산출 (2026-08-01, 기준표 B)
+    if club_type in ('Hybrid', 'Utility'):
+        num = hybrid_number_from_loft(loft_angle, default=num)
 
     if club_type == 'Putter':
         # 可変(조절식) → Adjustable (2026-07-18, GDO와 통일)
@@ -215,10 +237,13 @@ def get_lefty(name_jp, name_en=''):
         return True
     return False
 
-def get_club_number_label(number, club_type):
+def get_club_number_label(number, club_type, loft=''):
     """Wood/Hybrid 번수 -> SPECIFICATION 라벨"""
     num_str = normalize_fw(str(number)).strip().upper()
     num_str = NUMBER_NORMALIZE.get(num_str, num_str)
+    # Hybrid: 로프트 도수 기준으로 번수 재산출 (2026-08-01, 기준표 B)
+    if club_type in ('Hybrid', 'Utility'):
+        num_str = hybrid_number_from_loft(loft, default=num_str)
     m = re.match(r'^(\d+)', num_str)
     if not m:
         return ''
@@ -239,7 +264,7 @@ def build_product_name(row):
 
     club_type_raw = str(row.get('club_type', ''))
     type_en       = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
-    flex_raw  = str(row.get('mfr_flex', '')).strip()
+    flex_raw  = normalize_fw(str(row.get('mfr_flex', ''))).strip().upper()
     flex      = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), type_en)
     number    = str(row.get('number', '')).strip()
     loft      = str(row.get('loft_angle', '')).strip()
@@ -276,7 +301,7 @@ def build_specification(row):
     shaft         = str(row.get('shaft', '')).strip()
     club_type_raw = str(row.get('club_type', ''))
     club_type     = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
-    flex_raw      = str(row.get('mfr_flex', '')).strip()
+    flex_raw      = normalize_fw(str(row.get('mfr_flex', ''))).strip().upper()
     flex          = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), club_type)
     flex_f        = FLEX_FULL_MAP.get(flex, (flex + '-flex') if flex else '')
     loft          = str(row.get('loft_angle', '')).strip()
@@ -319,7 +344,7 @@ def build_specification(row):
             parts.append(f'{len_f:.1f}"')
 
     # ③ Wood/Hybrid: 번수 라벨
-    club_num_label = get_club_number_label(number, club_type)
+    club_num_label = get_club_number_label(number, club_type, loft_f if loft_f > 0 else '')
     if club_num_label:
         parts.append(club_num_label)
 

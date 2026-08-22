@@ -216,6 +216,29 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 
 ---
 
+## Hybrid 번수 매핑 (공통, 2026-08-01 확정)
+
+**원본 `番手` 필드는 신뢰 불가** → Hybrid는 **로프트 도수에서 번수를 산출**한다.
+- Titleist 등 일부 상품은 番手 자리에 도수(`21`, `25`)가 들어와 `21(21.0°)` / `21 hybrid` 중복 출력됨
+- 동일 도수에 `U3`/`U4` 혼재 → 산출물 비일관
+
+**기준표 B** (`shared/common/hybrid.py` `hybrid_number_from_loft`)
+
+| 로프트 | 번수 |
+|--------|------|
+| 17-18° | 2H |
+| 19-20° | 3H |
+| 21-23° | 4H |
+| 24-26° | 5H |
+| 27-29° | 6H |
+| 30-32° | 7H |
+
+- 범위(17~32°) 밖이거나 파싱 불가 → 원본 `番手` 폴백
+- PRODUCT NAME(`4H(21.0°)`)과 SPECIFICATION(`4 hybrid`) 양쪽에 동일 적용
+- 적용 스크립트: `gdo_refine.py`, `gpr_refine.py` (KOR은 Iron Set/Wedge 전용이라 해당 없음)
+
+---
+
 ## Flex 매핑 (공통)
 
 | 원본 | PRODUCT NAME | SPECIFICATION |

@@ -14,6 +14,7 @@ from gdo_mapping import (
     XXIO_SHAFT_MODEL_MAP, translate_jp_words, deduplicate_model
 )
 from shared.common.flex import resolve_flex_short
+from shared.common.hybrid import hybrid_number_from_loft
 
 # ============================================================
 # 유틸리티
@@ -219,6 +220,10 @@ def get_number_field(number, loft, club_type):
     if loft_str.lower() in ('nan', 'none'):
         loft_str = ''
 
+    # Hybrid: 원본 番手 무시하고 로프트 도수에서 번수 산출 (2026-08-01, 기준표 B)
+    if club_type in ('Hybrid', 'Utility'):
+        num = hybrid_number_from_loft(loft_str, default=num)
+
     if club_type == 'Putter':
         return ''
 
@@ -273,10 +278,13 @@ def get_lefty(name_jp, left_right_jp=''):
         return True
     return False
 
-def get_club_number_label(number, club_type):
+def get_club_number_label(number, club_type, loft=''):
     """Wood/Hybrid 번수 -> SPECIFICATION 라벨 (예: '5 wood', '7 hybrid')"""
     num_str = str(number).strip().upper()
     num_str = NUMBER_NORMALIZE.get(num_str, num_str)
+    # Hybrid: 로프트 도수 기준으로 번수 재산출 (2026-08-01, 기준표 B)
+    if club_type in ('Hybrid', 'Utility'):
+        num_str = hybrid_number_from_loft(loft, default=num_str)
     m = re.match(r'^(\d+)', num_str)
     if not m:
         return ''
@@ -379,6 +387,8 @@ def build_specification(row):
 
     shaft_clean = normalize_fw(shaft)
     shaft_clean = shaft_clean.replace('スチールシャフト', 'Steel').replace('カーボンシャフト', 'Carbon').replace('オリジナルカーボン', 'Original Carbon')
+    # 'XXXなし' (옵션 미탑재) → 'No XXX'  예: VELOCOREなし → No VELOCORE
+    shaft_clean = re.sub(r'([A-Za-z0-9][A-Za-z0-9\- ]*?)\s*なし', r'No \1', shaft_clean)
 
     # Putter: Shaft 컬럼이 nan이면 상품명에서 'Steel shaft' / 'Carbon shaft' 추출
     if club_type == 'Putter' and shaft_clean.lower() in ('', 'nan', 'none', '-'):
@@ -407,7 +417,7 @@ def build_specification(row):
                 spec_parts.append(f'{length}"')
 
     # 4. Wood/Hybrid: 번수 라벨
-    club_num_label = get_club_number_label(number, club_type)
+    club_num_label = get_club_number_label(number, club_type, loft)
     if club_num_label:
         spec_parts.append(club_num_label)
 

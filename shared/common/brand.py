@@ -21,6 +21,7 @@ JP_BRAND_MAP = {
     'アキラ': 'AKIRA', 'ジャンボ尾崎': 'Jumbo', 'ゼクシオ': 'XXIO',
     'ボーケイ': 'Titleist', 'アクシスワン': 'Axis1', '三菱ケミカル': 'Mitsubishi',
     'ピーエックスジー': 'PXG',
+    'ゴルフプランナー': 'Golf Planner',
 }
 
 # 영문 브랜드 casing 표준화 (대문자 키 → 표준 표기)
