@@ -27,6 +27,11 @@ CASES = [
      'gdo/scripts/gdo_refine.py',
      'tests/fixtures/GDO_Raw_20260604.xlsx',
      'gdo_golden.xlsx'),
+    # Hybrid 번수(로프트 기준 산출) 커버용 — 20260604 fixture에는 Hybrid가 0건이라 별도 추가 (2026-08-21)
+    ('GDO-Hybrid',
+     'gdo/scripts/gdo_refine.py',
+     'tests/fixtures/GDO_Raw_20260801.xlsx',
+     'gdo_hybrid_golden.xlsx'),
     ('GPR',
      'gpr/scripts/gpr_refine.py',
      'tests/fixtures/GolfPartner_Bookmarks_20260517.xlsx',
@@ -131,6 +136,10 @@ def main():
             all_pass = False
             print(f'  ✗ {name}: {len(diffs)}건 불일치')
             for d in diffs[:5]:
+                # 실행 오류·골든 없음 등은 문자열 메시지로 들어옴 (튜플 인덱싱 금지)
+                if isinstance(d, str):
+                    print(f'      {d}')
+                    continue
                 print(f'      행 {d[0]}:')
                 print(f'        기대: {d[1]}')
                 print(f'        실제: {d[2]}')
