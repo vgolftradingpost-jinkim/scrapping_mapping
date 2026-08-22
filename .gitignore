@@ -16,6 +16,10 @@ test.txt
 # ===== 수집 원본 JSON (Cowork 업로드용, 영구 보관 불필요) =====
 gdo_raw_data*.json
 
+# ===== 삭제 대기 임시파일 (Cowork 세션에서 rm 불가하여 이동 보관) =====
+_to_delete/
+**/_to_delete/
+
 # ===== OS =====
 .DS_Store
 Thumbs.db

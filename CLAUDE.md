@@ -180,11 +180,29 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
   - 소재: FLEX에 Graphite 있으면 Graphite, 아니면 Steel
 - **Wedge(간단형)**: PRODUCT NAME `{Brand} Wedge / {loft}.0°`, SPEC `{loft}.0 degrees, Men's right-handed`
 
+### 신규 입력 포맷 `KOR_raw` (2026-08-21 추가)
+발주처가 이미 컬럼 분리된 양식을 보내기 시작 → `kor/scripts/kor_raw_reader.py`가 전담.
+`kor_refine.py`의 `process_file`이 **시트명으로 자동 분기** (`패킹리스트` 없으면 KOR_raw 경로).
+
+컬럼: `No | Box | Type | Brand | Model | Etc | Iron pcs | Shaft | Material | Flex | P_KOR | P_CAD | Product name`
+
+| 항목 | 규칙 |
+|------|------|
+| 모델명 | `Model` 컬럼 기준 + 문자 뒤 공백+숫자 결합(`SIM 2`→`SIM2`, `AP 1`→`AP1`). Product name에서 뽑은 모델과 다르면(정보손실/오분리) **Product name 채택** (`APEX 6`→`APEX PRO`, `AP 1`→`AP1 718`, `JPX 921`→`JPX921 TOUR`) |
+| PRICE | **`P_CAD` 원본 값 그대로** (반올림 없음). 기존 패킹리스트 포맷은 `P_KOR` 원화 정수 — 혼동 주의 |
+| Lefty/Women | `Etc` 컬럼(`Lefty`/`Women`) + `Flex`가 `L`이면 Women |
+| Flex | `Flex` 컬럼 직접 사용 (`SR`→`R(S)`) |
+| 세트구성 | `Iron pcs` 컬럼(`7pcs (4,5,6,7,8,9,P)`) 파싱 |
+| 오타보정 | `MODEL_TYPO`(STEATH→STEALTH), `SHAFT_TYPO`(Dyanmic→Dynamic) — 새 오타 발견 시 여기에 추가 |
+
 ### 정제 스크립트 실행
 ```bash
 cd kor/scripts
 # .xls 읽기 위해 xlrd 필요: pip install pandas openpyxl xlrd
+# 기존 패킹리스트 포맷
 python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shopify_Ready_20260625.xlsx"
+# 신규 KOR_raw 포맷 (동일 명령, 시트명으로 자동 분기)
+python kor_refine.py "../input/20260821_KOR_raw.xlsx" "../excel-results/KOR_Shopify_Ready_20260821.xlsx"
 ```
 
 > ⚠️ 세션 중간에 폴더명을 변경(예: gfd→kor)하면 마운트 캐시 불일치로 마운트 폴더에 엑셀 직접 저장이 안 될 수 있음 → **새 세션**에서 작업하면 정상 저장됨
@@ -276,6 +294,7 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 ### 규칙 변경 (3사 공통화)
 - **미상 flex → `??`**: Putter 제외(미표기), Wedge는 있으면 반영·미상 시 미표기(S 강제 폐지). `shared/common/flex.py resolve_flex_short()`
 - **세트구성 표기 통일**: `{N}pcs(#5,6,7,8,9,PW)` (GDO식). GPR `5I`→`5`, KOR `P/A/S`→`PW/AW/SW`. `shared/common/set_contents.py`
+- **세트 토큰 표준 (2026-08-22 확장)**: `G`→`GW`(갭웨지), 두 자리 숫자+`*`→도수 표기(`48*`→`48°`). `W`(PING 웨지)·`U`(유틸)는 원본 유지
 - **브랜드 매핑 단일화**: `shared/common/brand.py` — JP_BRAND_MAP(GDO 슈퍼셋: ウイルソン/PXG 등 포함), BRAND_EN_FIX(KOR `Ping`→`PING` 등), get_brand(startswith 우선 + 부분매칭 fallback, `ピンク` 오탐 방어)
 - **Putter 규칙 통일**: flex·degrees 미표기, 可変→`Adjustable`/`Adjustable length` (GDO·GPR 공통)
 - **GDO degrees**: Iron Set/Putter 제외 (GPR과 통일)

@@ -214,24 +214,33 @@ def save_shopify_excel(df_out, output_path):
 # 메인 처리
 # ============================================================
 def process_file(input_path, output_path):
-    df = pd.read_excel(input_path, sheet_name=SHEET_NAME, header=HEADER_ROW)
-    df.columns = [str(c).strip() for c in df.columns]
+    # 입력 포맷 자동 판별 (2026-08-21)
+    #   - '패킹리스트' 시트 존재  → 기존 병합형 포맷
+    #   - 그 외(KOR_raw 등) → 컬럼 분리형 신규 포맷 (kor_raw_reader)
+    if SHEET_NAME not in pd.ExcelFile(input_path).sheet_names:
+        from kor_raw_reader import read_kor_raw
+        results, notes = read_kor_raw(input_path)
+        for nt in notes:
+            print('   ·', nt)
+    else:
+        df = pd.read_excel(input_path, sheet_name=SHEET_NAME, header=HEADER_ROW)
+        df.columns = [str(c).strip() for c in df.columns]
 
-    # Box NO: 박스 첫 행에만 값 → forward fill로 채움
-    # ('total' 행은 ffill 소스가 되면 안 되므로 먼저 NaN 처리)
-    if 'Box NO' in df.columns:
-        df['Box NO'] = df['Box NO'].apply(
-            lambda v: None if str(v).strip().lower() in ('total', 'nan', '') else v
-        )
-        df['Box NO'] = df['Box NO'].ffill()
+        # Box NO: 박스 첫 행에만 값 → forward fill로 채움
+        # ('total' 행은 ffill 소스가 되면 안 되므로 먼저 NaN 처리)
+        if 'Box NO' in df.columns:
+            df['Box NO'] = df['Box NO'].apply(
+                lambda v: None if str(v).strip().lower() in ('total', 'nan', '') else v
+            )
+            df['Box NO'] = df['Box NO'].ffill()
 
-    # 데이터 행 = Type 컬럼에 값이 있는 행 (total/빈행 자동 제외)
-    data = df[df['Type'].notna()].reset_index(drop=True)
-    print(f"시트 '{SHEET_NAME}' 처리 중... (데이터 행: {len(data)}개)")
+        # 데이터 행 = Type 컬럼에 값이 있는 행 (total/빈행 자동 제외)
+        data = df[df['Type'].notna()].reset_index(drop=True)
+        print(f"시트 '{SHEET_NAME}' 처리 중... (데이터 행: {len(data)}개)")
 
-    results = []
-    for _, r in data.iterrows():
-        results.append(build_row(r))
+        results = []
+        for _, r in data.iterrows():
+            results.append(build_row(r))
 
     if not results:
         print("처리된 데이터가 없습니다.")

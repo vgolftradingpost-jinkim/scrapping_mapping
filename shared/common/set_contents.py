@@ -6,15 +6,25 @@
   - 클럽 토큰 정규화: '5I'→'5', 'P'→'PW', 'A'→'AW', 'S'→'SW'
 """
 
+import re
+
 # 단문자 → 표준 웨지 표기 (KOR 인보이스식)
-CLUB_TOKEN_FIX = {'P': 'PW', 'A': 'AW', 'S': 'SW'}
+# 2026-08-22: 'G'(갭웨지) → 'GW' 추가
+CLUB_TOKEN_FIX = {'P': 'PW', 'A': 'AW', 'S': 'SW', 'G': 'GW'}
+
+# 로프트 표기 토큰: '48*' → '48°' (2026-08-22)
+LOFT_TOKEN_RE = re.compile(r'^(\d{2})\s*[*\u00b0]$')
 
 
 def normalize_club_token(tok):
-    """클럽 토큰 정규화: '#5'→'5', '5I'→'5', 'P'→'PW', 'A'→'AW', 'S'→'SW'."""
+    """클럽 토큰 정규화: '#5'→'5', '5I'→'5', 'P'→'PW', 'A'→'AW', 'S'→'SW',
+    'G'→'GW', '48*'→'48°'."""
     t = str(tok).strip().lstrip('#')
     if len(t) >= 2 and t[:-1].isdigit() and t[-1].upper() == 'I':
         t = t[:-1]
+    m = LOFT_TOKEN_RE.match(t)
+    if m:
+        return m.group(1) + '\u00b0'
     return CLUB_TOKEN_FIX.get(t.upper(), t) if t.upper() in CLUB_TOKEN_FIX else t
 
 
