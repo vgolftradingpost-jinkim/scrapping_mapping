@@ -216,13 +216,20 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 
 ---
 
-## Hybrid 번수 매핑 (공통, 2026-08-01 확정)
+## Hybrid 번수 매핑 (공통, 2026-08-21 개정)
 
-**원본 `番手` 필드는 신뢰 불가** → Hybrid는 **로프트 도수에서 번수를 산출**한다.
+`shared/common/hybrid.py` `resolve_hybrid_number(number, loft, default)` — 우선순위 2단계
+
+**1순위: 원본 `番手`가 유효한 유틸 번수(2~9)면 그대로 사용**
+- 인식 형식: `U4` / `4U` / `4H` / `4` (전각 `４Ｕ`는 NFKC 정규화 후 인식)
+- **제조사마다 번수 체계가 달라 같은 로프트에 다른 번수가 나오는 것은 정상** (예: 21°가 FOURTEEN은 `3H`, PING은 `4H`)
+- **1번 유틸(`U1`/`1H`)은 실물이 없으므로 유효 범위에서 제외** → 2순위로 넘어감
+
+**2순위: 番手가 번수가 아니면 로프트 도수에서 산출**
 - Titleist 등 일부 상품은 番手 자리에 도수(`21`, `25`)가 들어와 `21(21.0°)` / `21 hybrid` 중복 출력됨
-- 동일 도수에 `U3`/`U4` 혼재 → 산출물 비일관
+- 두 자리 이상 값은 번수로 인정하지 않음
 
-**기준표 B** (`shared/common/hybrid.py` `hybrid_number_from_loft`)
+**기준표 B** (2순위에서 사용, `hybrid_number_from_loft`)
 
 | 로프트 | 번수 |
 |--------|------|
@@ -234,8 +241,10 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 | 30-32° | 7H |
 
 - 범위(17~32°) 밖이거나 파싱 불가 → 원본 `番手` 폴백
-- PRODUCT NAME(`4H(21.0°)`)과 SPECIFICATION(`4 hybrid`) 양쪽에 동일 적용
+- PRODUCT NAME(`4H(21.0°)`)과 SPECIFICATION(`4 hybrid`) 양쪽에 동일 적용 (**한쪽만 고치면 불일치**)
 - 적용 스크립트: `gdo_refine.py`, `gpr_refine.py` (KOR은 Iron Set/Wedge 전용이라 해당 없음)
+- `NUMBER_NORMALIZE`는 GDO·GPR 양쪽 모두 `U8/U9/8U/9U/8H/9H`까지 확장됨
+- 회귀 커버: `tests/fixtures/GDO_Raw_20260801.xlsx` (Hybrid 34건) → `GDO-Hybrid` 케이스
 
 ---
 

@@ -8,6 +8,8 @@ Hybrid(유틸리티) 번수 산출 공통 모듈 (2026-08-01 확정, 3사 공통
 
 해결: Hybrid는 番手를 무시하고 **로프트 도수에서 번수를 산출**한다 (기준표 B).
 """
+import re
+import unicodedata
 
 # 기준표 B (3도 균등 구간)
 HYBRID_LOFT_BANDS = (
@@ -41,10 +43,38 @@ def hybrid_number_from_loft(loft, default=''):
     return default
 
 
+def resolve_hybrid_number(number, loft, default=''):
+    """
+    Hybrid 번수 결정 (2026-08-21 Jin 확정, 3사 공통).
+
+    우선순위
+      1) 원본 番手가 유효한 유틸 번수(2~9)면 **그대로 사용**
+         - 인식 형식: U4 / 4U / 4H / 4 (전각 ４Ｕ 등은 NFKC 정규화 후 인식)
+         - 제조사마다 번수 체계가 달라 같은 로프트에 다른 번수가 나오는 것은 정상
+         - 1번 유틸(U1/1H)은 실물이 존재하지 않으므로 유효 범위에서 제외
+      2) 番手가 번수가 아닌 값(예: 로프트 도수가 잘못 들어온 `21`, `25`)이면
+         로프트 도수에서 산출 (기준표 B)
+      3) 둘 다 실패하면 `default` 반환
+    """
+    n = unicodedata.normalize('NFKC', str(number)).strip().upper()
+    # U4 / 4U / 4H / 4  (두 자리 이상은 번수가 아님 → 로프트 산출로)
+    m = re.fullmatch(r'U([2-9])|([2-9])U|([2-9])H|([2-9])', n)
+    if m:
+        digit = next(g for g in m.groups() if g)
+        return f"{digit}H"
+    return hybrid_number_from_loft(loft, default=default)
+
+
 def is_hybrid(club_type):
     return str(club_type).strip() in ('Hybrid', 'Utility')
 
 
 if __name__ == '__main__':
+    print('-- hybrid_number_from_loft (로프트만) --')
     for l in (17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 30, 32, 16, 35, 'nan', ''):
-        print(repr(l), '->', repr(hybrid_number_from_loft(l, default='ORIG')))
+        print(' ', repr(l), '->', repr(hybrid_number_from_loft(l, default='ORIG')))
+    print('-- resolve_hybrid_number (番手 우선) --')
+    for num, loft in (('U3', 21), ('U4', 21), ('U5', 23), ('4U', 22), ('4H', 22),
+                      ('4', 22), ('U9', 30), ('U1', 19), ('21', 21), ('25', 25),
+                      ('23', 23), ('', 22), ('nan', 26), ('21', ''), ('U4', '')):
+        print(f'  番手={num!r:6} loft={loft!r:5} -> {resolve_hybrid_number(num, loft, default="ORIG")!r}')

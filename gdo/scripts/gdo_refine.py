@@ -14,7 +14,7 @@ from gdo_mapping import (
     XXIO_SHAFT_MODEL_MAP, translate_jp_words, deduplicate_model
 )
 from shared.common.flex import resolve_flex_short
-from shared.common.hybrid import hybrid_number_from_loft
+from shared.common.hybrid import resolve_hybrid_number
 
 # ============================================================
 # 유틸리티
@@ -220,9 +220,9 @@ def get_number_field(number, loft, club_type):
     if loft_str.lower() in ('nan', 'none'):
         loft_str = ''
 
-    # Hybrid: 원본 番手 무시하고 로프트 도수에서 번수 산출 (2026-08-01, 기준표 B)
+    # Hybrid: 원본 番手가 2~9면 그대로, 아니면 로프트 도수에서 산출 (2026-08-21)
     if club_type in ('Hybrid', 'Utility'):
-        num = hybrid_number_from_loft(loft_str, default=num)
+        num = resolve_hybrid_number(num, loft_str, default=num)
 
     if club_type == 'Putter':
         return ''
@@ -282,9 +282,9 @@ def get_club_number_label(number, club_type, loft=''):
     """Wood/Hybrid 번수 -> SPECIFICATION 라벨 (예: '5 wood', '7 hybrid')"""
     num_str = str(number).strip().upper()
     num_str = NUMBER_NORMALIZE.get(num_str, num_str)
-    # Hybrid: 로프트 도수 기준으로 번수 재산출 (2026-08-01, 기준표 B)
+    # Hybrid: 원본 番手가 2~9면 그대로, 아니면 로프트 도수에서 산출 (2026-08-21)
     if club_type in ('Hybrid', 'Utility'):
-        num_str = hybrid_number_from_loft(loft, default=num_str)
+        num_str = resolve_hybrid_number(num_str, loft, default=num_str)
     m = re.match(r'^(\d+)', num_str)
     if not m:
         return ''

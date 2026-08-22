@@ -18,7 +18,7 @@ from gpr_mapping import (JP_BRAND_MAP, CLUB_TYPE_MAP, FLEX_SHORT_MAP,
                           XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft, shared_get_brand)
 from shared.common.flex import resolve_flex_short
 from shared.common.set_contents import normalize_club_token
-from shared.common.hybrid import hybrid_number_from_loft
+from shared.common.hybrid import resolve_hybrid_number
 
 # ============================================================
 # 핵심 변환 함수
@@ -183,9 +183,9 @@ def get_number_field(number, loft_angle, club_type, product_set, shaft_length=''
     except:
         loft_f = 0.0
 
-    # Hybrid: 원본 番手 무시하고 로프트 도수에서 번수 산출 (2026-08-01, 기준표 B)
+    # Hybrid: 원본 番手가 2~9면 그대로, 아니면 로프트 도수에서 산출 (2026-08-21)
     if club_type in ('Hybrid', 'Utility'):
-        num = hybrid_number_from_loft(loft_angle, default=num)
+        num = resolve_hybrid_number(num_raw, loft_angle, default=num)
 
     if club_type == 'Putter':
         # 可変(조절식) → Adjustable (2026-07-18, GDO와 통일)
@@ -241,9 +241,9 @@ def get_club_number_label(number, club_type, loft=''):
     """Wood/Hybrid 번수 -> SPECIFICATION 라벨"""
     num_str = normalize_fw(str(number)).strip().upper()
     num_str = NUMBER_NORMALIZE.get(num_str, num_str)
-    # Hybrid: 로프트 도수 기준으로 번수 재산출 (2026-08-01, 기준표 B)
+    # Hybrid: 원본 番手가 2~9면 그대로, 아니면 로프트 도수에서 산출 (2026-08-21)
     if club_type in ('Hybrid', 'Utility'):
-        num_str = hybrid_number_from_loft(loft, default=num_str)
+        num_str = resolve_hybrid_number(num_str, loft, default=num_str)
     m = re.match(r'^(\d+)', num_str)
     if not m:
         return ''
