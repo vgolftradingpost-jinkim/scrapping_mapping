@@ -263,6 +263,32 @@ URL.revokeObjectURL(url);
 
 ---
 
+### STEP C-alt — 소량(≈20건 이하) 직접 회수 경로 (v4.7, 2026-08-20)
+
+다운로드/채팅 업로드 없이 처리하는 경로. 16건 수집(20260820)에서 검증 완료.
+
+1) 병합 배열만 메모리에 생성 (다운로드 코드 생략)
+```javascript
+const items=window._gdo_items, details=window._gdo_details;
+const detMap={}; details.forEach(d=>{detMap[d.goodsNo]=d;});
+window._gdo_raw = items.map(item=>{ const det=detMap[item.goodsNo]||{}; return [item.no,item.goodsNo,'',item.brand_jp,item.name_jp,item.shaft,item.number,item.loft,item.flex,item.length,item.price_jpy,det.mgmt_code||'',det.reg_date||'',det.left_right||'',det.rank||'',det.set_contents||'',det.head_cover||'']; });
+window._gdo_raw.length
+```
+2) `javascript_tool`로 4건씩 회수: `JSON.stringify(window._gdo_raw.slice(0,4))` … `slice(12,16)`
+   - **productUrl은 빈 문자열로 두고** 회수 (쿼리스트링 포함 반환값은 `[BLOCKED: Cookie/query string data]` 위험)
+   - 파이썬 측에서 `https://shop.golfdigest.co.jp/used/disp/CSfGoodsPage_001.jsp?GOODS_NO={goodsNo}` 로 복원
+3) 회수 데이터를 `gdo/excel-results/gdo_raw_data.json`에 저장 (`device_bash` heredoc)
+4) 로컬(`device_bash`)에서 그대로 실행 — 결과가 `excel-results/`에 바로 생성됨
+```bash
+cd gdo/scripts && GDO_DATE=20260820 python3 run_today.py
+python3 gdo_refine.py "../excel-results/GDO_Raw_20260820.xlsx" "../excel-results/GDO_Shopify_Ready_20260820.xlsx"
+cd ../.. && python3 tests/run_regression.py
+```
+
+> ⚠️ **페이지네이션 중복**: 마지막 페이지 이후의 `?p=N+1` 요청이 **같은 목록을 재반환**함 (16건 사이트에서 p=2가 동일 16건 반환). STEP A 후 `goodsNo` 기준 중복 제거 필수.
+
+---
+
 ## Step 2 — JSON 업로드 → Raw Excel 생성
 
 **`gdo_raw_data.json`을 Cowork 채팅창에 드래그앤드롭 업로드** (필수)

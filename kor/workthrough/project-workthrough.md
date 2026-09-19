@@ -146,6 +146,8 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 |------|------|------|
 | 2026-06-26 | KOR_Shopify_Ready_20260611.xlsx | 신규 프로세스 최초 변환 (32건, 전량 Iron Set) |
 | 2026-06-26 | KOR_Shopify_Ready_20260625.xlsx | Wedge·L→Women·Lefty·XXIO 규칙 추가 (40건: Iron 32 + Wedge 8) |
+| 2026-08-21 | KOR_Shopify_Ready_20260821.xlsx | 컬럼 분리형 `KOR_raw` 포맷 대응 (`kor_raw_reader.py` 신설) |
+| 2026-09-12 | KOR_Shopify_Ready_20260912.xlsx | `KOR_raw v2` 변형 — **일회성 스크립트로 처리** (24건: Iron Set 22 + Wedge 2, 7컬럼) |
 
 ---
 
@@ -165,3 +167,47 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 - **브랜드 casing**: `Ping`→`PING` 등 `shared/common/brand.py BRAND_EN_FIX` 적용
 - **출력 검증**: `shared/common/validate.py`가 kor_refine 말미 자동 실행
 - 정제 후 `python tests/run_regression.py` 1회 실행 (fixtures: `tests/fixtures/20260625_Golfzary.xls`)
+
+---
+
+## 2026-09-12 — `KOR_raw v2` 일회성 처리
+
+### 배경
+발주처가 붙여넣기 텍스트로 24건을 전달. 컬럼 구성이 기존 `KOR_raw`와 달라 `kor_raw_reader.py`가 그대로 읽지 못함.
+
+입력 컬럼: `NO | Code | Type | Gen | Brand | Product | Model | Iron (pcs) | Shaft | Flex | P_CAD | BOX | P_KWN`
+
+| 항목 | 기존 `KOR_raw` | v2 | 대응 |
+|------|---------------|-----|------|
+| 상품코드 | 없음 | `Code` | 출력에 `CODE` 컬럼 추가 |
+| 레프티/여성 | `Etc` | `Gen` | 컬럼명만 다름, 값 규칙 동일 |
+| 상품명 | `Product name` | `Product` | 모델명은 `Model` 컬럼이 이미 정제되어 있어 그대로 사용 |
+| 소재 | `Material` 별도 | `Shaft` 끝에 포함 | 정규식 `\s*\b(steel\|graphite)\b\s*$`로 분리 |
+| 세트구성 | `6pcs (5,6,…)` | `6pcs (#5,6,…)` | `#` 제거 후 토큰 정규화. 2자리 숫자 단독(`48`)은 `48*`로 보정해 `48°` 출력 |
+| 가격 | `P_KOR`/`P_CAD` | `P_CAD`/`P_KWN` | `P_CAD` 원본 그대로 |
+| Type | `Iron Set` | `Iron` | `wedge` 여부로만 분기하므로 영향 없음 |
+
+### 사용자 확정 사항 (이번 건 한정 — 기존 스크립트 미변경)
+1. **처리 방식**: 기존 `kor_refine.py`/`kor_raw_reader.py`는 그대로 두고 일회성 스크립트 `kor/scripts/kor_20260912_oneoff.py`로 처리 (원본 24행이 스크립트에 내장되어 재실행 가능)
+2. **출력 7컬럼**: `BOX | NO | CODE | TYPE | PRODUCT NAME | SPECIFICATION | PRICE`
+3. **Wedge에 샤프트/플렉스 포함** (기존 간단형과 다름)
+   - NAME: `SPOTIN Wedge / 52.0° / S`
+   - SPEC: `Dynamic Gold S200 Steel shaft, Stiff-flex, 52.0 degrees, Men's right-handed`
+   - SPEC 순서는 공통 규칙(shaft → flex → degrees → gender/hand) 준수
+4. **PRICE는 P_CAD 원본 유지** — No.7 SPOTIN 52°가 `50`. 동일 원가(₩500,000)인 No.12는 `523`이라 오타 의심되나 사용자 지시로 보정하지 않음 → **발주처 확인 필요**
+
+### 검증 결과
+- `shared/common/validate.py` 통과 ✓
+- 24행 교차검증 이상 없음: pcs 개수 ↔ 토큰 수, NAME↔SPEC의 pcs·Lefty·Women 일치, CODE/BOX/PRICE ↔ 원본 대조, SPEC 어미, 한글·`nan`·`--flex` 잔존 없음
+- 분포: BOX 1/2/3 각 8건, Iron Set 22 + Wedge 2, P_CAD 합계 9,741
+
+### 실행 환경 이슈
+`device_bash` 로컬 워크스페이스가 기동 실패 (`no Plan9 drive shares mounted`, Windows 9월 8일 업데이트 영향). 로컬 python 직접 실행 불가 →
+`device_stage_files`로 `shared/common/*`, `kor/scripts/*`를 클라우드 컨테이너에 올려 실행 → `device_commit_files`로 결과 반환하는 경로 사용.
+
+### 다음에 같은 양식이 오면
+`kor_raw_reader.py`에 아래를 정식 반영 검토:
+- 컬럼 별칭 매핑 (`Gen`≡`Etc`, `Product`≡`Product name`, `Iron (pcs)`≡`Iron pcs`)
+- `Material` 컬럼 없을 때 `Shaft` 끝에서 소재 자동 분리
+- `Code` 있으면 `CODE` 컬럼 출력 (없으면 기존 6컬럼 — 하위호환)
+- Wedge 샤프트/플렉스 표기 → **이 변경은 `tests/golden/kor_golden.xlsx` 갱신 필요** (①회귀 실패 확인 → ②diff 검토 → ③`--update-golden` → ④재실행 green)

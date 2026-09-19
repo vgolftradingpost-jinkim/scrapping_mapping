@@ -102,11 +102,12 @@ JSON.stringify({remaining: m ? m[1] : '0'});
 
 **트리거**: "GDO", "GDO 즐겨찾기에서 데이터"
 
-### 최근 작업 현황 (2026-07-12 기준)
+### 최근 작업 현황 (2026-08-20 기준)
 | 파일 | 상태 |
 |------|------|
-| `GDO_Raw_20260712.xlsx` | ✅ 수집 완료 (104개 상품, 6페이지) |
-| `GDO_Shopify_Ready_20260712.xlsx` | ✅ 정제 완료 (104개, 교차검증 pass=104/fail=0) |
+| `GDO_Raw_20260820.xlsx` | ✅ 수집 완료 (16개 상품, 1페이지) |
+| `GDO_Shopify_Ready_20260820.xlsx` | ✅ 정제 완료 (16개, 교차검증 pass=16/fail=0, validate 통과, 회귀테스트 green) |
+| `GDO_Raw_20260712.xlsx` / `GDO_Shopify_Ready_20260712.xlsx` | (이전) 104개 |
 
 ### 작업 흐름 (v4.1 — 2026-05-09 확정)
 1. GDO 총 건수 확인 → 페이지 수 계산 (`ceil(건수/20)`)
@@ -151,8 +152,14 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
 - GDO는 **UTF-8** 인코딩 (일반 fetch 가능)
 - 페이지네이션 URL: `CFaViewFavorite.jsp?SORT=01&p={n}`
 - 날짜 정보: 상세 페이지의 `販売開始日` 사용 (목록에 없음)
-- 상품 URL 패턴: `CSfGoodsPage_001.jsp?GOODS_NO={ID}`
-- `run_today.py`: uploads 폴더의 JSON을 읽어 openpyxl로 직접 Excel 생성
+- 상품 URL 패턴: `https://shop.golfdigest.co.jp/used/disp/CSfGoodsPage_001.jsp?GOODS_NO={ID}` (2026-08-20 확인)
+- `run_today.py`: uploads/excel-results 폴더의 JSON을 읽어 openpyxl로 직접 Excel 생성
+
+### (2026-08-20 추가) v4.7 — 다운로드/업로드 없는 소량 수집 경로
+- **STEP C 대체**: 건수가 적으면(≈20건 이하) JSON 브라우저 다운로드+채팅 업로드 없이 `javascript_tool`로 `window._gdo_raw`를 **4~5건씩 슬라이스해 직접 회수** → 연결 폴더의 `gdo/excel-results/gdo_raw_data.json`으로 저장 후 `run_today.py` 실행
+- **Python 실행 위치**: 연결된 로컬 폴더(`device_bash`)에 python3 + openpyxl/pandas 존재 → 스크립트를 **로컬에서 직접 실행**하면 결과 xlsx가 `excel-results/`에 바로 생성됨 (스테이징/커밋 불필요)
+- **페이지네이션 주의**: 마지막 페이지 이후 `?p=N+1`도 **같은 목록을 다시 반환**함 → 수집 후 `goodsNo` 기준 **중복 제거 필수**
+- **진입 URL**: `/en/gdogolfshop/favorite/CFaViewFavorite.jsp?car=gr-header-favorite-noinfo` (영문 경로도 정상). 단 fetch BASE는 일본어 경로(`/gdogolfshop/favorite/...`) 유지 — 상세 파싱이 `商品管理コード` 등 일본어 라벨 기준이므로
 
 ### 상세 SOP
 → `gdo/workthrough/project-workthrough.md` 참조
@@ -195,6 +202,38 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
 | 세트구성 | `Iron pcs` 컬럼(`7pcs (4,5,6,7,8,9,P)`) 파싱 |
 | 오타보정 | `MODEL_TYPO`(STEATH→STEALTH), `SHAFT_TYPO`(Dyanmic→Dynamic) — 새 오타 발견 시 여기에 추가 |
 
+### 입력 포맷 변형 `KOR_raw v2` (2026-09-12 등장)
+발주처가 컬럼을 또 바꿔서 보냄. **기존 스크립트는 이 양식을 자동 인식하지 못함** (사용자 결정: 일회성 처리, 리더 정식 확장은 보류)
+
+컬럼: `NO | Code | Type | Gen | Brand | Product | Model | Iron (pcs) | Shaft | Flex | P_CAD | BOX | P_KWN`
+
+| 항목 | 기존 `KOR_raw` | v2 |
+|------|---------------|-----|
+| 상품코드 | 없음 | **`Code` 신규** (26095002 등 → Shopify SKU로 사용 가능) |
+| 레프티/여성 | `Etc` | `Gen` |
+| 상품명 | `Product name` | `Product` |
+| 소재 | `Material` 별도 컬럼 | **`Shaft` 문자열 끝에 포함** (`N.S.PRO 950GH Neo Steel`) → 끝 `Steel`/`Graphite` 분리 필요 |
+| 세트구성 | `6pcs (5,6,…)` | `6pcs (#5,6,…)` — `#` 포함. 로프트 토큰이 `48`(별표 없음)로 와서 `48°` 변환 시 보정 필요 |
+| 가격 | `P_KOR`(원) / `P_CAD` | `P_CAD` / `P_KWN` (철자 주의) |
+| Type 값 | `Iron Set` | `Iron` |
+
+> 같은 양식이 계속 들어오면 `kor_raw_reader.py`에 컬럼 별칭(`Gen`≡`Etc`, `Product`≡`Product name`)과 소재 자동분리를 정식 반영할 것. Wedge 규칙까지 바꾸면 `tests/golden/kor_golden.xlsx` 갱신 필요.
+
+### 2026-09-12 작업 (일회성)
+
+| 파일 | 상태 |
+|------|------|
+| `kor/input/20260912_KOR_raw.xlsx` | ✅ 붙여넣기 데이터 → 입력 xlsx 복원 (24건) |
+| `kor/excel-results/KOR_Shopify_Ready_20260912.xlsx` | ✅ 정제 완료 (Iron Set 22 + Wedge 2, validate 통과, 24행 교차검증 이상 없음) |
+| `kor/scripts/kor_20260912_oneoff.py` | 일회성 스크립트 (원본 데이터 내장, 재실행 가능) |
+
+사용자 확정 사항 (이번 건 한정):
+- **출력 7컬럼**: `BOX | NO | CODE | TYPE | PRODUCT NAME | SPECIFICATION | PRICE` (CODE 추가)
+- **Wedge에 샤프트/플렉스 포함** — 기존 간단형(로프트만)과 다름
+  예) NAME `SPOTIN Wedge / 52.0° / S`, SPEC `Dynamic Gold S200 Steel shaft, Stiff-flex, 52.0 degrees, Men's right-handed`
+- **PRICE는 `P_CAD` 원본 유지** — No.7 SPOTIN 52°가 `50`(동일 원가 ₩500,000인 No.12는 `523`)이라 오타 의심되나 **보정하지 않음**. 발주처 확인 대상
+- 세트 토큰 `48` → `48°` 보정 적용 (2026-08-22 로프트 토큰 표준)
+
 ### 정제 스크립트 실행
 ```bash
 cd kor/scripts
@@ -206,6 +245,7 @@ python kor_refine.py "../input/20260821_KOR_raw.xlsx" "../excel-results/KOR_Shop
 ```
 
 > ⚠️ 세션 중간에 폴더명을 변경(예: gfd→kor)하면 마운트 캐시 불일치로 마운트 폴더에 엑셀 직접 저장이 안 될 수 있음 → **새 세션**에서 작업하면 정상 저장됨
+> ⚠️ **(2026-09-12 확인) `device_bash` 마운트 불가** — Windows 9월 8일 업데이트 영향으로 로컬 Linux 워크스페이스가 기동되지 않음(`no Plan9 drive shares mounted`). 이 기간에는 **로컬 python 직접 실행 경로(v4.7)를 쓸 수 없고**, `device_stage_files`로 스크립트·입력을 클라우드 컨테이너에 올려 실행한 뒤 `device_commit_files`로 결과를 되돌려야 함
 > 상세 SOP → `kor/workthrough/project-workthrough.md` 참조
 
 ---
