@@ -42,7 +42,7 @@ def clean_shaft_name(shaft):
     s = re.sub(r'(純正特注シャフト|リシャフト|純正シャフト|特注シャフト)', 'Custom shaft', s).strip()
     # 소재명 및 기타 일본어 번역
     s = s.replace('スチール', 'Steel').replace('カーボン', 'Carbon').replace('グラファイト', 'Graphite')
-    s = s.replace('オリジナル', 'Original').replace('純正', 'Stock')
+    s = s.replace('オリジナル', 'Original ').replace('純正', 'Stock')   # 'オリジナルカーボン'→'Original Carbon' (2026-11-11)
     # 잔여 일본어 클럽종별 제거
     s = re.sub(r'[（(]ウェッジ[）)]', '', s).strip()
     s = s.replace('ウェッジ', '')
@@ -131,6 +131,8 @@ def get_model(name_jp, name_en, brand_en, club_type, number, shaft=''):
     model = re.sub(r'\s+', ' ', model).strip()
     # 끝자리 번수 제거는 레프티/클럽종별 단어 제거 후에 수행 (2026-07-18 순서 수정)
     model = re.sub(r'\s+\d+[WHIUSP]$', '', model, flags=re.IGNORECASE).strip()
+    # 'RBZ STAGE 2 7W USA' 처럼 USA 앞 번수 잔존 제거 (2026-11-11)
+    model = re.sub(r'\s+\d+[WHIUSP](?=\s+USA$)', '', model, flags=re.IGNORECASE).strip()
     model = translate_model_jp(model)
     model = translate_colors(model)
     # 로프트 제거 후 남는 고아 슬래시 정리 (2026-08-02)

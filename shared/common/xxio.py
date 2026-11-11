@@ -12,6 +12,7 @@ XXIO_SHAFT_MODEL_MAP = [
     ('mp1100', 'XXIO 11'), ('mp1000', 'XXIO 10'), ('mp900',  'XXIO 9'),
     ('mp800',  'XXIO 8'),  ('mp700',  'XXIO 7'),  ('mp600',  'XXIO 6'),
     ('mp500',  'XXIO 5'),  ('mp400',  'XXIO 4'),
+    ('mp300',  'XXIO 3'),  ('mp200',  'XXIO 2'),   # 2026-11-11 구형 세대 추가
 ]
 
 

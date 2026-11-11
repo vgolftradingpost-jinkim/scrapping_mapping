@@ -21,6 +21,9 @@ BASE_FLEX_SHORT = {
     'R200': 'R', 'R300': 'R', 'R400': 'R',
     'X100': 'X', 'X200': 'X',
     'その他': '',
+    # 풀네임 표기 (NFKC+upper 후 비교, 2026-11-11 GPR 'Ｒｅｇｕｌａｒ' 대응)
+    'REGULAR': 'R', 'STIFF': 'S', 'SENIOR': 'A', 'LADIES': 'L', 'LADY': 'L',
+    'STIFF REGULAR': 'R(S)', 'STIFF-REGULAR': 'R(S)', 'X-STIFF': 'X', 'EXTRA STIFF': 'X',
     # 전각
     'Ｓ': 'S', 'Ｒ': 'R', 'Ｌ': 'L', 'Ａ': 'A', 'ＳＲ': 'R(S)', 'Ｘ': 'X',
 }
