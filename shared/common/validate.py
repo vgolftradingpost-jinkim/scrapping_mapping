@@ -17,7 +17,9 @@ JP_RE = re.compile(r'[぀-ゟ゠-ヿ一-鿿ｦ-ﾟ]')
 NAN_RE = re.compile(r'\b(nan|None)\b')
 ORPHAN_FLEX_RE = re.compile(r'(?:^|,\s*)-flex')
 BAD_MARKERS = ['設定無', '判別不能', '可変', '計測項目外', '純正']
-ALLOWED_TYPES = {'Driver', 'Wood', 'Hybrid', 'Iron', 'Iron Set', 'Wedge',
+# 2026-11-27: 단품 아이언 TYPE을 'Iron' → 'Single Iron'으로 변경.
+# 'Iron'을 허용 목록에서 제거했으므로 옛 표기가 남은 출력은 자동 검출된다.
+ALLOWED_TYPES = {'Driver', 'Wood', 'Hybrid', 'Single Iron', 'Iron Set', 'Wedge',
                  'Putter', 'Shaft', 'Full Set', 'Other'}
 
 

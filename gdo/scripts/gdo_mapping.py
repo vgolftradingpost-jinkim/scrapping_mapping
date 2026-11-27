@@ -13,6 +13,9 @@ if _ROOT not in sys.path:
 from shared.common.xxio import XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft  # noqa: F401
 from shared.common.flex import BASE_FLEX_SHORT, BASE_FLEX_FULL
 from shared.common.color import BASE_COLOR
+from shared.common.single_iron import (  # 단품 아이언 (2026-11-27)
+    TYPE_SINGLE_IRON, is_utility_iron,
+)
 
 # JP_BRAND_MAP / get_brand 는 shared.common.brand 로 단일화 (2026-07-18)
 from shared.common.brand import JP_BRAND_MAP, BRAND_EN_FIX, fix_brand_en, get_brand  # noqa: F401
@@ -22,7 +25,7 @@ CLUB_TYPE_JP_MAP = {
     'フェアウェイウッド': 'Wood',
     'ユーティリティ':   'Hybrid',
     'アイアンセット':   'Iron Set',
-    'アイアン':        'Iron',
+    'アイアン':        'Single Iron',   # 단품 (2026-11-27)
     'ウェッジ':        'Wedge',
     'パター':          'Putter',
     'フルセット':      'Full Set',
@@ -30,7 +33,7 @@ CLUB_TYPE_JP_MAP = {
     'レスキュー':      'Hybrid',
     'RESCUE':         'Hybrid',
     'Iron Set':    'Iron Set',
-    'Iron':        'Iron',
+    'Iron':        'Single Iron',   # 단품 (2026-11-27)
     'Driver':      'Driver',
     'Wood':        'Wood',
     'Hybrid':      'Hybrid',
@@ -39,12 +42,24 @@ CLUB_TYPE_JP_MAP = {
     'Shaft':       'Shaft',
 }
 
+def _looks_like_set(sc):
+    """세트 구성 컬럼이 '세트'를 뜻하는 값인지 (단품 아이언 판정용)."""
+    sc = str(sc).strip()
+    if sc in ('', '-', '無', '有', 'No', 'Yes', 'nan', 'None'):
+        return False
+    return ('pcs' in sc) or ('本' in sc) or ('#' in sc)
+
+
 def get_club_type(name_jp, set_contents=''):
     name = str(name_jp)
     sc   = str(set_contents)
+    # 유틸리티/드라이빙 아이언은 Hybrid가 아니라 Single Iron (2026-11-27)
+    # ユーティリティ가 アイアン보다 먼저 매칭되어 Hybrid로 오분류되던 문제 수정
+    if is_utility_iron(name):
+        return 'Iron Set' if _looks_like_set(sc) else TYPE_SINGLE_IRON
     for en_type, en_val in [
         ('Iron Set',     'Iron Set'),
-        ('Iron',         'Iron'),
+        ('Iron',         TYPE_SINGLE_IRON),
         ('Driver',       'Driver'),
         ('Wood',         'Wood'),
         ('Fairway Wood', 'Wood'),
@@ -56,15 +71,13 @@ def get_club_type(name_jp, set_contents=''):
         ('Full Set',     'Full Set'),
     ]:
         if en_type in name:
-            if en_val == 'Iron' and sc and sc not in ('No', 'Yes', '', '-'):
-                if 'pcs' in sc or '#' in sc:
-                    return 'Iron Set'
+            if en_val == TYPE_SINGLE_IRON and _looks_like_set(sc):
+                return 'Iron Set'
             return en_val
     for jp, en in CLUB_TYPE_JP_MAP.items():
         if jp in name:
-            if en == 'Iron' and sc and sc not in ('無', '', '-'):
-                if '本' in sc or '#' in sc:
-                    return 'Iron Set'
+            if en == TYPE_SINGLE_IRON and _looks_like_set(sc):
+                return 'Iron Set'
             return en
     return 'Other'
 

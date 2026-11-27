@@ -21,6 +21,9 @@ from kor_mapping import (
     get_flex_short, get_flex_full, apply_xxio_rule, MODEL_FALLBACK,
 )
 from shared.common.flex import resolve_flex_short
+from shared.common.single_iron import (  # 단품 아이언 (2026-11-27)
+    TYPE_SINGLE_IRON, resolve_single_iron, iron_spec_label,
+)
 
 RAW_SHEET_CANDIDATES = ('KOR_raw',)
 
@@ -75,13 +78,21 @@ def resolve_model(model_raw, product_name_raw):
 
 
 def parse_iron_pcs(v):
-    """'7pcs (4,5,6,7,8,9,P)' → (7, '4,5,6,7,8,9,P')"""
+    """'7pcs (4,5,6,7,8,9,P)' → (7, '4,5,6,7,8,9,P')
+
+    괄호·pcs 표기가 없는 값('7', 'P')도 세트 구성 1개로 인식 (2026-11-27).
+    """
     s = _clean(v)
     if not s:
         return 0, ''
     mn = re.match(r'\s*(\d+)\s*pcs', s, re.I)
     mi = re.search(r'\((.*?)\)', s)
-    setc = mi.group(1).strip() if mi else ''
+    if mi:
+        setc = mi.group(1).strip()
+    elif mn:
+        setc = ''
+    else:
+        setc = s   # 'pcs'/괄호 없는 단일 표기 → 그 자체가 세트 구성
     n = int(mn.group(1)) if mn else count_pcs(setc)
     return n, setc
 
@@ -106,17 +117,42 @@ def _box_no(box_raw, no_raw):
     return out[0], out[1]
 
 
+def _strip_single_token(product_name_raw, token):
+    """단품 행의 Product name 꼬리에서 클럽 번호 토큰을 제거 (2026-11-27).
+
+    'M2 7' + token '7' → 'M2',  'TW747P 10' + '10' → 'TW747P'
+    모델명에 번호가 섞여 들어가 XXIO 규칙 등이 깨지는 것을 막는다.
+    """
+    pn = _clean(product_name_raw)
+    if not pn or not token:
+        return pn
+    stripped = re.sub(r'\s*#?' + re.escape(token) + r'[Ii]?\s*$', '', pn).strip()
+    return stripped or pn
+
+
 def build_iron_row_raw(row, notes, rn):
     brand = fix_brand(row.get('Brand', ''))
-    model, year, src = resolve_model(row.get('Model', ''), row.get('Product name', ''))
+
+    n, setc = parse_iron_pcs(row.get('Iron pcs', ''))
+
+    # 단품 판정 (2026-11-27 확정): pcs가 1개일 때만 단품.
+    # Type 컬럼은 보조 판단용 — KOR_raw v2 양식은 아이언 세트도 Type='Iron'으로
+    # 보내므로 Type만으로 판정하면 세트가 단품으로 오분류된다.
+    is_single = (n == 1)
+    if is_single:
+        type_, num_f = resolve_single_iron(setc)
+    else:
+        type_, num_f = 'Iron Set', (f"{n}pcs" if n else '')
+
+    pn_for_model = (_strip_single_token(row.get('Product name', ''), setc)
+                    if is_single else row.get('Product name', ''))
+    model, year, src = resolve_model(row.get('Model', ''), pn_for_model)
     model, fixed = _apply_typo(model, MODEL_TYPO)
     if fixed:
         notes.append(f"No.{rn} 모델 오타 보정 → {model}")
     if src == 'Product name':
         notes.append(f"No.{rn} 모델명 Product name 보완 → {model}")
     model = apply_xxio_rule(brand, model)
-
-    n, setc = parse_iron_pcs(row.get('Iron pcs', ''))
 
     etc = _clean(row.get('Etc', '')).lower()
     flex_raw = _clean(row.get('Flex', '')).upper()
@@ -125,7 +161,7 @@ def build_iron_row_raw(row, notes, rn):
 
     flex_short = get_flex_short(flex_raw)
     if not women:
-        flex_short = resolve_flex_short(flex_short, 'Iron Set')
+        flex_short = resolve_flex_short(flex_short, type_)
     flex_full = get_flex_full(flex_short)
 
     material = _clean(row.get('Material', '')) or 'Steel'
@@ -135,9 +171,9 @@ def build_iron_row_raw(row, notes, rn):
 
     # ── PRODUCT NAME ──────────────────────────────
     year_disp = f" ({year})" if year and int(year) >= 2020 else ''
-    pn_parts = [f"{brand} Iron Set", f"{model}{year_disp}"]
-    if n:
-        pn_parts.append(f"{n}pcs")
+    pn_parts = [f"{brand} {type_}", f"{model}{year_disp}"]
+    if num_f:
+        pn_parts.append(num_f)
     if lefty:
         pn_parts.append('Lefty')
     if not women:
@@ -147,7 +183,11 @@ def build_iron_row_raw(row, notes, rn):
         product_name += ' / Women'
 
     # ── SPECIFICATION ─────────────────────────────
-    set_label = f"{n}pcs({format_set_contents(setc)})" if setc else (f"{n}pcs" if n else '')
+    if is_single:
+        # 단품 아이언은 '#7 Single Iron' 라벨, 단품 웨지는 라벨 없음
+        set_label = iron_spec_label(setc) if type_ == TYPE_SINGLE_IRON else ''
+    else:
+        set_label = f"{n}pcs({format_set_contents(setc)})" if setc else (f"{n}pcs" if n else '')
     shaft_disp = f"{shaft_name} {material} shaft" if shaft_name else f"{material} shaft"
     gender = "Women's" if women else "Men's"
     hand = 'left' if lefty else 'right'
@@ -160,7 +200,7 @@ def build_iron_row_raw(row, notes, rn):
 
     box, no = _box_no(row.get('Box', ''), row.get('No', ''))
     return {
-        'box': box, 'no': no, 'type_': 'Iron Set',
+        'box': box, 'no': no, 'type_': type_,
         'product_name': product_name,
         'specification': ', '.join(spec_parts),
         'price': _price_cad(row.get('P_CAD', '')),

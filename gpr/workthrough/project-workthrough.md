@@ -288,7 +288,7 @@ python gpr_refine.py \
 - Driver: `10.0°` (항상 소숫점 1자리)
 - Wood: `3W(15.0°)`, `5W(18.0°)` — 번수 + 각도 함께 표기
 - Hybrid: `7H(31.0°)`, `3H(19.0°)` — 번수 + 각도 함께 표기 (U7→7H 자동 변환)
-- Iron (단품): `#6(26.5°)` — 번호 + 각도
+- Single Iron (단품): `#6 Iron` — 번호만, 로프트 미표기 (2026-11-27 변경, 이전: `#6(26.5°)`)
 - Wedge: `SW(58-12.0°)`, `AW(54-14.0°)` — 번호 + 각도
 - Iron Set: 번수 표기 없음 (SPEC에 세트구성 표시)
 - Putter: `Brand Putter / Model / 34"` — **PT, インチ 사용 금지**, flex 표시 없음
@@ -502,3 +502,26 @@ shaft_map = {**dict_from_first_half, **dict_from_second_half}
 - **모델명 추출 순서 수정**: 레프티/클럽종별 제거 후 끝자리 번수 제거 (`F-HT 7W` 잔존 버그 해결), XXIO 판별불가 시 브랜드 중복 방지
 - **출력 검증**: `shared/common/validate.py`가 gpr_refine 말미 자동 실행
 - 정제 후 `python tests/run_regression.py` 1회 실행
+
+---
+
+## 2026-11-27 — 단품 아이언 TYPE/Title 변경 (Single Iron)
+
+Shopify 상품 타입 정리(2026-11-26) 반영. 상세 규칙은 루트 `CLAUDE.md` 「단품 아이언 (Single Iron)」 절 참조.
+
+| 항목 | 변경 전 | 변경 후 |
+|------|---------|---------|
+| TYPE | `Iron` | `Single Iron` |
+| PRODUCT NAME | `{Brand} Iron / {Model} / #7(34.0°) / {Flex}` | `{Brand} Single Iron / {Model} / #7 Iron / {Flex}` (로프트 미표기) |
+| SPEC | 번수 라벨 없음 | `#7 Single Iron` 라벨 추가 |
+| PW·AW·SW·GW·LW·#10·#11 단품 | `Iron` | `Wedge` (`#10`은 `#10(PW)`, 로프트는 SPEC에만) |
+| 유틸리티 아이언 | Hybrid 오분류 가능 | `Single Iron` |
+
+- 공통 모듈: `shared/common/single_iron.py`
+- 회귀 케이스 추가 → `python tests/run_regression.py` 로 확인
+
+### GPR 적용 지점
+- `gpr_mapping.CLUB_TYPE_MAP`: `アイアン` → `Single Iron`, 영문 키 `Iron` 추가
+- `gpr_refine.resolve_type_en()`: 유틸리티 아이언 → Single Iron, 웨지 라벨 → Wedge 승격을 한 곳에서 처리 (`build_product_name` / `build_specification` / `process_file` 공용)
+- `get_club_number_label()`이 Single Iron일 때 `#7 Single Iron` 반환
+- 회귀 케이스: `GPR-SingleIron` (`tests/fixtures/GolfPartner_SingleIron_20261127.xlsx`)

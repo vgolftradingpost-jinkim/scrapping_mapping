@@ -23,7 +23,8 @@ CLUB_TYPE_MAP = {
     'Fairway Wood': 'Wood', 'Driver': 'Driver', 'Utility': 'Hybrid',
     'Iron Set': 'Iron Set', 'Wedge': 'Wedge', 'Putter': 'Putter', 'Full Set': 'Full Set',
     'フェアウェイウッド': 'Wood', 'ドライバー': 'Driver', 'ユーティリティ': 'Hybrid',
-    'アイアンセット': 'Iron Set', 'アイアン': 'Iron', 'ウェッジ': 'Wedge',
+    'アイアンセット': 'Iron Set', 'アイアン': 'Single Iron', 'ウェッジ': 'Wedge',
+    'Iron': 'Single Iron',   # 단품 아이언 (2026-11-27)
     'パター': 'Putter', 'フルセット': 'Full Set',
 }
 

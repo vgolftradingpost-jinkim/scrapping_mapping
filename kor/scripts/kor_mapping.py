@@ -96,7 +96,17 @@ def split_name(product_name):
         model = pn[:m.start()].strip()
         setc = m.group(1)
     else:
-        model, setc = pn, ''
+        # 단품(1개) 표기 — 2026-11-27 추가.
+        # 모델명 끝 숫자('SIM 2', 'APEX 6', 'MP-4')와 혼동되지 않는 형태만 인식:
+        #   '#7' / '7I' / 'PW','AW','SW','GW','LW'
+        # 콤마 없는 맨숫자('M2 7')는 모델명일 가능성이 높아 일부러 제외 →
+        # 실제 단품 샘플이 들어오면 표기 형태를 확인해 여기에 추가할 것
+        m1 = re.search(r'\s(#\d{1,2}|\d[Ii]|PW|AW|SW|GW|LW)\s*$', pn)
+        if m1:
+            model = pn[:m1.start()].strip()
+            setc = m1.group(1)
+        else:
+            model, setc = pn, ''
 
     # 연도 추출 (P790(2021) → P790, year='2021')
     yr = re.search(r'\((\d{4})\)', model)

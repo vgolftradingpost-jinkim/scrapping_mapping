@@ -342,7 +342,7 @@ python3 gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results
 - Hybrid: `7H(31.0°)` (U7→7H 자동 변환)
 - Wedge: `SW(58.0°)`
 - Iron Set: `5pcs`
-- Iron (단품): `#6(26.5°)`
+- Single Iron (단품): `#6 Iron` — 로프트 미표기 (2026-11-27 변경, 이전: `#6(26.5°)`)
 - Putter: `34"` (길이)
 
 **Flex 표기:**
@@ -534,3 +534,28 @@ cp 대상.py.tmp _verify.py && python3 -c "import _verify; print('OK')" && mv �
 - **엑셀 스타일**: 3사 통일 (Arial, 헤더 1F4E79, thin 테두리, 데이터 셀 무배경)
 - **출력 검증**: `shared/common/validate.py`가 gdo_refine 말미 자동 실행
 - 정제 후 `python tests/run_regression.py` 1회 실행 (규칙 변경 시 diff 검토 → `--update-golden`)
+
+---
+
+## 2026-11-27 — 단품 아이언 TYPE/Title 변경 (Single Iron)
+
+Shopify 상품 타입 정리(2026-11-26) 반영. 상세 규칙은 루트 `CLAUDE.md` 「단품 아이언 (Single Iron)」 절 참조.
+
+| 항목 | 변경 전 | 변경 후 |
+|------|---------|---------|
+| TYPE | `Iron` | `Single Iron` |
+| PRODUCT NAME | `{Brand} Iron / {Model} / #7(34.0°) / {Flex}` | `{Brand} Single Iron / {Model} / #7 Iron / {Flex}` (로프트 미표기) |
+| SPEC | 번수 라벨 없음 | `#7 Single Iron` 라벨 추가 |
+| PW·AW·SW·GW·LW·#10·#11 단품 | `Iron` | `Wedge` (`#10`은 `#10(PW)`, 로프트는 SPEC에만) |
+| 유틸리티 아이언 | Hybrid 오분류 가능 | `Single Iron` |
+
+- 공통 모듈: `shared/common/single_iron.py`
+- 회귀 케이스 추가 → `python tests/run_regression.py` 로 확인
+
+### GDO 적용 지점
+- `gdo_mapping.get_club_type()`: `is_utility_iron()`을 `ユーティリティ` 매칭보다 **먼저** 호출 (순서 바꾸면 유틸리티 아이언이 Hybrid로 돌아감)
+- `gdo_refine.resolve_club_type()`: 단품 아이언의 番手가 웨지 라벨이면 TYPE을 `Wedge`로 승격
+- `get_club_number_label()`이 Single Iron일 때 `#7 Single Iron` 반환 (Wood/Hybrid 라벨과 같은 자리)
+- `SKIP_WORDS`에 `Driving` 추가 (모델명에서 `Driving Iron`의 `Driving` 제거)
+- ⚠️ `run_today.py`의 `CLUB_TYPE_TRANS`는 **변경하지 않음** — TYPE이 아니라 상품명 텍스트 번역용이라 `Single Iron`으로 바꾸면 `Single`이 모델명에 섞여 들어감
+- 회귀 케이스: `GDO-SingleIron` (`tests/fixtures/GDO_SingleIron_20261127.xlsx`)

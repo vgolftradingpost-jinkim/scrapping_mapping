@@ -40,6 +40,25 @@ CASES = [
      'kor/scripts/kor_refine.py',
      'tests/fixtures/20260625_Golfzary.xls',
      'kor_golden.xlsx'),
+    # 단품 아이언(Single Iron) 커버용 합성 fixture — 실수집 데이터에 0건 (2026-11-27)
+    # 생성 스크립트: tests/make_single_iron_fixtures.py
+    ('GDO-SingleIron',
+     'gdo/scripts/gdo_refine.py',
+     'tests/fixtures/GDO_SingleIron_20261127.xlsx',
+     'gdo_single_iron_golden.xlsx'),
+    ('GPR-SingleIron',
+     'gpr/scripts/gpr_refine.py',
+     'tests/fixtures/GolfPartner_SingleIron_20261127.xlsx',
+     'gpr_single_iron_golden.xlsx'),
+    ('KOR-SingleIron',
+     'kor/scripts/kor_refine.py',
+     'tests/fixtures/KOR_SingleIron_20261127.xlsx',
+     'kor_single_iron_golden.xlsx'),
+    # KOR_raw 포맷 — Type='Iron'인 세트 행이 단품으로 오분류되지 않는지 함께 검증
+    ('KOR-raw-SingleIron',
+     'kor/scripts/kor_refine.py',
+     'tests/fixtures/KOR_raw_SingleIron_20261127.xlsx',
+     'kor_raw_single_iron_golden.xlsx'),
 ]
 
 

@@ -173,11 +173,13 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
 ### 개요
 - 입력: 한국 INVOICE 엑셀(`kor/input/YYYYMMDD_*.xls`, 예: `20260625_Golfzary.xls`)의 **`패킹리스트`** 시트
 - 출력: `kor/excel-results/KOR_Shopify_Ready_YYYYMMDD.xlsx` (**6컬럼**: `BOX | NO | TYPE | PRODUCT NAME | SPECIFICATION | PRICE`)
-- Iron Set 위주 + Wedge 혼재 가능 (Type 컬럼으로 분기). PRICE는 원화(KRW)
+- Iron Set 위주 + Wedge 혼재 가능. PRICE는 원화(KRW)
+- **TYPE 판정 (2026-11-27)**: 세트 구성 개수(pcs)가 1개면 단품(`Single Iron` 또는 `Wedge`), 2개 이상이면 `Iron Set`. Type 컬럼은 보조 판단용
 - **BOX/NO**: 원본 패킹리스트의 Box NO(ffill 채움)/No를 별도 컬럼으로 분리 (PRODUCT CODE 미사용)
 
 ### 핵심 정제 규칙
 - PRODUCT NAME: `{Brand} Iron Set / {Model}[ (year≥2020)] / {N}pcs / [Lefty /] {Flex} [/ Women]`
+  - 단품이면 `{N}pcs` 자리에 `#7 Iron`(Single Iron) 또는 `PW`/`#10(PW)`(Wedge)
   - 모델명 없으면 `Classic`
   - L flex 또는 FLEX가 `L`로 시작 → Women 간주(Flex 생략 + `/ Women`)
   - FLEX에 `Left hand`/`Lefty` → `/ Lefty` (Flex 앞 삽입)
@@ -215,7 +217,7 @@ python gdo_refine.py "../excel-results/GDO_Raw_YYYYMMDD.xlsx" "../excel-results/
 | 소재 | `Material` 별도 컬럼 | **`Shaft` 문자열 끝에 포함** (`N.S.PRO 950GH Neo Steel`) → 끝 `Steel`/`Graphite` 분리 필요 |
 | 세트구성 | `6pcs (5,6,…)` | `6pcs (#5,6,…)` — `#` 포함. 로프트 토큰이 `48`(별표 없음)로 와서 `48°` 변환 시 보정 필요 |
 | 가격 | `P_KOR`(원) / `P_CAD` | `P_CAD` / `P_KWN` (철자 주의) |
-| Type 값 | `Iron Set` | `Iron` |
+| Type 값 | `Iron Set` | `Iron` ⚠️ **세트인데도 `Iron`** → 단품 판정에 Type을 쓰면 안 되는 이유 |
 
 > 같은 양식이 계속 들어오면 `kor_raw_reader.py`에 컬럼 별칭(`Gen`≡`Etc`, `Product`≡`Product name`)과 소재 자동분리를 정식 반영할 것. Wedge 규칙까지 바꾸면 `tests/golden/kor_golden.xlsx` 갱신 필요.
 
@@ -255,7 +257,7 @@ python kor_refine.py "../input/20260821_KOR_raw.xlsx" "../excel-results/KOR_Shop
 | 컬럼 | 내용 |
 |------|------|
 | PRODUCT CODE | 상품코드 |
-| TYPE | Wood / Driver / Hybrid / Iron Set / Iron / Wedge / Putter / Shaft |
+| TYPE | Wood / Driver / Hybrid / Iron Set / Single Iron / Wedge / Putter / Shaft |
 | PRODUCT NAME | `{Brand} {Type} / {Model} / {Number(loft)} / [Lefty /] {Flex} [/ Women]` |
 | SPECIFICATION | `[{Model,}] {Shaft} shaft, [{length}",] [{N wood/hybrid,}] [{degrees} degrees,] {flex-full}, {gender}'s {hand}-handed` |
 | PRICE | JPY 가격 |
@@ -263,6 +265,7 @@ python kor_refine.py "../input/20260821_KOR_raw.xlsx" "../excel-results/KOR_Shop
 ### PRODUCT NAME 규칙 요약
 - 연도: 2020년 이상만 표기
 - Driver: `10.0°` / Wood: `3W(15.0°)` / Hybrid: `7H(31.0°)` / Putter: `34"` (항상 소숫점 1자리)
+- Single Iron: `#7 Iron` (로프트 미표기) / 단품 웨지: `PW(46.0°)`, `#10(PW)` — 아래 「단품 아이언」 절 참조
 - Women + L flex → Flex 생략, `/ Women`만 표기
 - Lefty: `/ Lefty`를 Flex 앞에 삽입
 
@@ -300,9 +303,41 @@ python kor_refine.py "../input/20260821_KOR_raw.xlsx" "../excel-results/KOR_Shop
 
 - 범위(17~32°) 밖이거나 파싱 불가 → 원본 `番手` 폴백
 - PRODUCT NAME(`4H(21.0°)`)과 SPECIFICATION(`4 hybrid`) 양쪽에 동일 적용 (**한쪽만 고치면 불일치**)
-- 적용 스크립트: `gdo_refine.py`, `gpr_refine.py` (KOR은 Iron Set/Wedge 전용이라 해당 없음)
+- 적용 스크립트: `gdo_refine.py`, `gpr_refine.py` (KOR은 Iron Set/Single Iron/Wedge만 다루므로 해당 없음)
 - `NUMBER_NORMALIZE`는 GDO·GPR 양쪽 모두 `U8/U9/8U/9U/8H/9H`까지 확장됨
 - 회귀 커버: `tests/fixtures/GDO_Raw_20260801.xlsx` (Hybrid 34건) → `GDO-Hybrid` 케이스
+
+---
+
+## 단품 아이언 (Single Iron) — 2026-11-27 확정
+
+Shopify 상품 타입 정리(2026-11-26)에 맞춰 단품 아이언 출력 규칙을 변경.
+공통 모듈: `shared/common/single_iron.py` (3사 공통, Hybrid 번수 규칙과 같은 방식)
+
+| 항목 | 규칙 |
+|------|------|
+| TYPE | 옛 `Iron` → **`Single Iron`** (`validate.py` 허용 목록에서 `Iron` 제거 → 옛 표기 자동 검출) |
+| PRODUCT NAME | `{Brand} Single Iron / {Model} / #7 Iron / [Lefty /] {Flex} [/ Women]` — **로프트 미표기** |
+| SPECIFICATION | `{Shaft} shaft, {flex-full}, #7 Single Iron, {degrees} degrees, {gender}'s {hand}-handed` |
+| 웨지로 보낼 번호 | `PW` `AW` `SW` `GW` `LW`, `#10`(=PW), `#11`(=AW). 전각·단독 `P/A/S/G` 포함 (단독 `L`은 Ladies flex 혼동으로 제외) |
+| 웨지 Title | 기존 형식 그대로 `{Brand} Wedge / {Model} / PW(46.0°) / {Flex}` |
+| `#10`/`#11` | `{Brand} Wedge / {Model} / #10(PW) / {Flex}` — **로프트는 SPEC에만** |
+| 유틸리티 아이언 | `ユーティリティアイアン` / `Utility Iron` / `Driving Iron` 등은 **Hybrid가 아니라 Single Iron** |
+| 번호 정규화 | `7` / `#7` / `7I` / `I7` / `７Ｉ` → `#7` |
+
+### 사이트별 적용 지점
+- **GDO**: `gdo_mapping.get_club_type()` — `is_utility_iron()`을 **`ユーティリティ` 매칭보다 먼저** 호출(순서 바꾸면 유틸리티 아이언이 Hybrid로 오분류). `gdo_refine.resolve_club_type()`이 단품 아이언→웨지 승격 담당
+- **GPR**: `gpr_mapping.CLUB_TYPE_MAP`의 `アイアン` → `Single Iron`. `gpr_refine.resolve_type_en()`이 유틸리티 아이언·웨지 승격 담당
+- **KOR**: `kor_refine.build_iron_row()` / `kor_raw_reader.build_iron_row_raw()`
+  - ⚠️ **판정은 세트 구성 개수(pcs)가 1개일 때만 단품**. Type 컬럼은 보조 판단용 — `KOR_raw v2` 양식은 **아이언 세트도 Type을 `Iron`으로** 보내므로 Type만 보면 세트가 전부 오분류됨
+  - 패킹리스트(병합형)는 `split_name()`이 모델명 끝 숫자(`SIM 2`, `APEX 6`)와 혼동되지 않는 표기만 단품으로 인식: `#7` / `7I` / `PW`·`AW`·`SW`·`GW`·`LW`. **콤마 없는 맨숫자(`M2 7`)는 의도적으로 제외** → 실제 단품 샘플이 들어오면 표기 형태를 확인해 추가할 것
+  - KOR 입력에는 로프트 컬럼이 없어 단품 웨지 Title은 `PW`까지만 (로프트 괄호 없음)
+- **`run_today.py`의 `CLUB_TYPE_TRANS`는 변경하지 않음** — 이 맵은 TYPE이 아니라 **상품명 텍스트 번역용**이라 `Single Iron`으로 바꾸면 `Single`이 모델명에 섞여 들어감
+
+### 회귀 커버
+- fixture 생성: `python tests/make_single_iron_fixtures.py` (실수집 데이터에 단품 0건이라 합성)
+- 케이스: `GDO-SingleIron` / `GPR-SingleIron` / `KOR-SingleIron` / `KOR-raw-SingleIron`
+- `KOR-raw-SingleIron`에는 **Type=`Iron`인 세트 행**이 포함되어 오분류를 자동 검출
 
 ---
 
@@ -342,7 +377,8 @@ python kor_refine.py "../input/20260821_KOR_raw.xlsx" "../excel-results/KOR_Shop
 - **엑셀 스타일 통일**: 3사 모두 Arial/헤더 1F4E79/thin 테두리/데이터 셀 무배경
 
 ### 회귀 테스트 (복구 완료)
-- 입력: `tests/fixtures/` (git 추적) — GDO_Raw_20260604 / GolfPartner_Bookmarks_20260517 / 20260625_Golfzary.xls
+- 입력: `tests/fixtures/` (git 추적) — GDO_Raw_20260604 / GDO_Raw_20260801 / GolfPartner_Bookmarks_20260517 / 20260625_Golfzary.xls
+  + 단품 아이언 합성 fixture 4종 (`*_SingleIron_20261127.*`, 생성: `tests/make_single_iron_fixtures.py`)
 - **규칙 변경 시 표준 절차**: ①`python tests/run_regression.py` 실패 확인 → ②diff 검토 → ③`--update-golden` → ④재실행 green 확인
 - **정제 작업 완료 시마다 회귀 테스트 1회 실행**
 

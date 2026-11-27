@@ -18,6 +18,11 @@ from gpr_mapping import (JP_BRAND_MAP, CLUB_TYPE_MAP, FLEX_SHORT_MAP,
                           XXIO_SHAFT_MODEL_MAP, get_xxio_model_from_shaft, shared_get_brand)
 from shared.common.flex import resolve_flex_short
 from shared.common.set_contents import normalize_club_token
+from shared.common.single_iron import (  # 단품 아이언 (2026-11-27)
+    TYPE_SINGLE_IRON, TYPE_WEDGE, is_utility_iron, is_wedge_number,
+    is_numbered_wedge, wedge_label, wedge_number_field,
+    iron_number_field, iron_spec_label,
+)
 from shared.common.hybrid import resolve_hybrid_number
 
 # ============================================================
@@ -173,6 +178,22 @@ def parse_set_contents_gpr(pset_raw, full=True):
     else:
         return f"{cnt}pcs"
 
+def resolve_type_en(club_type_raw, name_jp, name_en, number, product_set=''):
+    """Club Type 컬럼 → 영문 TYPE. 단품 아이언/유틸리티 아이언/웨지 승격 반영 (2026-11-27).
+
+    - 유틸리티·드라이빙 아이언은 Hybrid가 아니라 Single Iron
+    - 단품 아이언의 番手가 PW/AW/SW/GW/LW·#10·#11이면 Wedge
+    """
+    t = CLUB_TYPE_MAP.get(str(club_type_raw).strip(), str(club_type_raw).strip())
+    if is_utility_iron(name_jp) or is_utility_iron(name_en):
+        pset = str(product_set).strip()
+        if not pset or pset.lower() in ('nan', '', '-'):
+            t = TYPE_SINGLE_IRON
+    if t == TYPE_SINGLE_IRON and is_wedge_number(number):
+        return TYPE_WEDGE
+    return t
+
+
 def get_number_field(number, loft_angle, club_type, product_set, shaft_length=''):
     """클럽 번호/각도 표준화 (club_type은 영문 변환값)"""
     num_raw = normalize_fw(str(number)).strip()
@@ -213,11 +234,15 @@ def get_number_field(number, loft_angle, club_type, product_set, shaft_length=''
         return f"{num}({loft_f:.1f}°)" if loft_f > 0 else num
     elif club_type == 'Iron Set':
         return parse_set_contents_gpr(product_set, full=False)
-    elif club_type == 'Iron':
-        if loft_f > 0:
-            return f"{num}({loft_f:.1f}°)" if num else f"{loft_f:.1f}°"
-        return num
+    elif club_type == TYPE_SINGLE_IRON:
+        # 단품 아이언: '#7 Iron' (로프트 미표기) — 2026-11-27
+        return iron_number_field(num) or num
     elif club_type == 'Wedge':
+        # #10/#11 번호식 웨지는 '#10(PW)' 그대로, 로프트는 SPEC에만 (2026-11-27)
+        if is_numbered_wedge(num):
+            return wedge_number_field(num)
+        if is_wedge_number(num):
+            num = wedge_label(num)
         if loft_f > 0:
             return f"{num}({loft_f:.1f}°)" if num else f"{loft_f:.1f}°"
         return num
@@ -241,6 +266,9 @@ def get_lefty(name_jp, name_en=''):
 
 def get_club_number_label(number, club_type, loft=''):
     """Wood/Hybrid 번수 -> SPECIFICATION 라벨"""
+    # 단품 아이언: '#7 Single Iron' (Wood/Hybrid 라벨과 같은 자리) — 2026-11-27
+    if club_type == TYPE_SINGLE_IRON:
+        return iron_spec_label(number)
     num_str = normalize_fw(str(number)).strip().upper()
     num_str = NUMBER_NORMALIZE.get(num_str, num_str)
     # Hybrid: 원본 番手가 2~9면 그대로, 아니면 로프트 도수에서 산출 (2026-08-21)
@@ -265,14 +293,14 @@ def build_product_name(row):
         brand = name_en_str.split()[0] if name_en_str.split() else ''
 
     club_type_raw = str(row.get('club_type', ''))
-    type_en       = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
     flex_raw  = normalize_fw(str(row.get('mfr_flex', ''))).strip().upper()
-    flex      = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), type_en)
     number    = str(row.get('number', '')).strip()
     loft      = str(row.get('loft_angle', '')).strip()
     pset      = str(row.get('product_set', '')).strip()
     shaft     = str(row.get('shaft', '')).strip()
     shaft_len = str(row.get('shaft_length', '')).strip()
+    type_en   = resolve_type_en(club_type_raw, name_jp_str, name_en_str, number, pset)
+    flex      = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), type_en)
 
     model    = get_model(name_jp_str, name_en_str, brand, club_type_raw, number, shaft)
     num_f    = get_number_field(number, loft, type_en, pset, shaft_len)
@@ -302,14 +330,14 @@ def build_specification(row):
     name_en_str   = str(row.get('name_en', ''))
     shaft         = str(row.get('shaft', '')).strip()
     club_type_raw = str(row.get('club_type', ''))
-    club_type     = CLUB_TYPE_MAP.get(club_type_raw, club_type_raw)
     flex_raw      = normalize_fw(str(row.get('mfr_flex', ''))).strip().upper()
-    flex          = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), club_type)
-    flex_f        = FLEX_FULL_MAP.get(flex, (flex + '-flex') if flex else '')
     loft          = str(row.get('loft_angle', '')).strip()
     length        = str(row.get('shaft_length', '')).strip()
     number        = str(row.get('number', '')).strip()
     pset          = str(row.get('product_set', '')).strip()
+    club_type     = resolve_type_en(club_type_raw, name_jp_str, name_en_str, number, pset)
+    flex          = resolve_flex_short(FLEX_SHORT_MAP.get(flex_raw, flex_raw), club_type)
+    flex_f        = FLEX_FULL_MAP.get(flex, (flex + '-flex') if flex else '')
 
     try:
         loft_f = float(loft)
@@ -435,8 +463,11 @@ def process_file(input_path, output_path):
     for _, row in df.iterrows():
         results.append({
             'product_code': row.get('product_code', row.get('CODE', '')),
-            'type_':        CLUB_TYPE_MAP.get(str(row.get('club_type', row.get('TYPE',''))).strip(),
-                                              str(row.get('club_type', row.get('TYPE',''))).strip()),
+            'type_':        resolve_type_en(
+                                str(row.get('club_type', row.get('TYPE', ''))).strip(),
+                                str(row.get('name_jp', '')), str(row.get('name_en', '')),
+                                str(row.get('number', '')).strip(),
+                                str(row.get('product_set', '')).strip()),
             'product_name': build_product_name(row),
             'specification': build_specification(row),
             'price':        row.get('price_jpy', row.get('PRICE', '')),

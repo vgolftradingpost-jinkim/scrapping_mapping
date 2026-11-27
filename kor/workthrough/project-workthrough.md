@@ -211,3 +211,32 @@ python kor_refine.py "../input/20260625_Golfzary.xls" "../excel-results/KOR_Shop
 - `Material` 컬럼 없을 때 `Shaft` 끝에서 소재 자동 분리
 - `Code` 있으면 `CODE` 컬럼 출력 (없으면 기존 6컬럼 — 하위호환)
 - Wedge 샤프트/플렉스 표기 → **이 변경은 `tests/golden/kor_golden.xlsx` 갱신 필요** (①회귀 실패 확인 → ②diff 검토 → ③`--update-golden` → ④재실행 green)
+
+---
+
+## 2026-11-27 — 단품 아이언 TYPE/Title 변경 (Single Iron)
+
+Shopify 상품 타입 정리(2026-11-26) 반영. 상세 규칙은 루트 `CLAUDE.md` 「단품 아이언 (Single Iron)」 절 참조.
+
+| 항목 | 변경 전 | 변경 후 |
+|------|---------|---------|
+| TYPE | `Iron` | `Single Iron` |
+| PRODUCT NAME | `{Brand} Iron / {Model} / #7(34.0°) / {Flex}` | `{Brand} Single Iron / {Model} / #7 Iron / {Flex}` (로프트 미표기) |
+| SPEC | 번수 라벨 없음 | `#7 Single Iron` 라벨 추가 |
+| PW·AW·SW·GW·LW·#10·#11 단품 | `Iron` | `Wedge` (`#10`은 `#10(PW)`, 로프트는 SPEC에만) |
+| 유틸리티 아이언 | Hybrid 오분류 가능 | `Single Iron` |
+
+- 공통 모듈: `shared/common/single_iron.py`
+- 회귀 케이스 추가 → `python tests/run_regression.py` 로 확인
+
+### KOR 적용 지점
+- `kor_refine.build_iron_row()` / `kor_raw_reader.build_iron_row_raw()`
+- **판정 기준: 세트 구성 개수(pcs)가 1개일 때만 단품.** Type 컬럼은 보조 판단용
+  - ⚠️ `KOR_raw v2`(2026-09-12 등장) 양식은 **아이언 세트도 Type을 `Iron`으로** 보냄 → Type만 보고 판정하면 세트가 전부 단품으로 오분류됨
+- 패킹리스트(병합형) `split_name()`은 모델명 끝 숫자(`SIM 2`, `APEX 6`, `MP-4`)와 혼동되지 않는 표기만 단품으로 인식
+  - 인식: `#7` / `7I` / `PW`·`AW`·`SW`·`GW`·`LW`
+  - **미인식(의도적): 콤마 없는 맨숫자 `M2 7`** → 실제 단품 샘플이 들어오면 표기를 확인해 추가할 것
+- `kor_raw_reader._strip_single_token()`: 단품 행의 Product name 꼬리 번호를 모델명 추출 전에 제거 (`mp900 7` → `mp900` → XXIO 규칙 정상 적용)
+- KOR 입력에는 로프트 컬럼이 없어 단품 웨지 Title은 `PW`까지만 (로프트 괄호 없음)
+- 회귀 케이스: `KOR-SingleIron`, `KOR-raw-SingleIron` (후자는 Type=`Iron` 세트 행 포함)
+- 159행 「현재 Iron 전용」 메모: 단품(`Single Iron`)·웨지 분기가 추가되었으므로 갱신됨

@@ -33,6 +33,9 @@ from kor_mapping import (
     parse_flex, get_flex_short, get_flex_full, apply_xxio_rule,
 )
 from shared.common.flex import resolve_flex_short
+from shared.common.single_iron import (  # 단품 아이언 (2026-11-27)
+    TYPE_SINGLE_IRON, resolve_single_iron, iron_spec_label,
+)
 
 SHEET_NAME = '패킹리스트'
 HEADER_ROW = 1   # 0-based: 2번째 행이 헤더 (Box NO / No / Type / Brand / ...)
@@ -79,6 +82,12 @@ def _box_no(box_raw, no_raw):
 # Iron Set 행 생성
 # ============================================================
 def build_iron_row(brand_raw, product_name_raw, flex_raw, price_raw, box='', no=''):
+    """Iron Set 또는 단품(Single Iron / Wedge) 행 생성.
+
+    단품 판정 (2026-11-27 확정): 세트 구성 개수(pcs)가 **1개일 때만** 단품.
+    Type 컬럼은 보조 판단용 — KOR_raw v2 양식은 아이언 세트도 Type을 'Iron'으로
+    보내므로 Type만으로 판정하면 세트가 단품으로 오분류된다.
+    """
     brand = fix_brand(brand_raw)
     model, year, setc = split_name(product_name_raw)
     model = apply_xxio_rule(brand, model)   # XXIO mp### → XXIO N
@@ -87,15 +96,22 @@ def build_iron_row(brand_raw, product_name_raw, flex_raw, price_raw, box='', no=
     if flex == 'L':
         women = True
 
+    # 단품 판정: pcs 1개 → 번호가 웨지 라벨이면 Wedge, 아니면 Single Iron
+    is_single = (n == 1)
+    if is_single:
+        type_, num_f = resolve_single_iron(setc)
+    else:
+        type_, num_f = 'Iron Set', f"{n}pcs"
+
     flex_short = get_flex_short(flex)
     if not women:
-        flex_short = resolve_flex_short(flex_short, 'Iron Set')  # 미상 → '??' (2026-07-18)
+        flex_short = resolve_flex_short(flex_short, type_)  # 미상 → '??' (2026-07-18)
     flex_full = get_flex_full(flex_short)
 
     # ── PRODUCT NAME ──────────────────────────────
-    # {Brand} Iron Set / {Model}[ (year)] / {N}pcs / [Lefty /] {Flex} [/ Women]
+    # {Brand} {Type} / {Model}[ (year)] / {번호필드} / [Lefty /] {Flex} [/ Women]
     year_disp = f" ({year})" if year and int(year) >= 2020 else ''
-    pn_parts = [f"{brand} Iron Set", f"{model}{year_disp}", f"{n}pcs"]
+    pn_parts = [f"{brand} {type_}", f"{model}{year_disp}", num_f]
     if lefty:
         pn_parts.append('Lefty')
     if not women:
@@ -106,21 +122,26 @@ def build_iron_row(brand_raw, product_name_raw, flex_raw, price_raw, box='', no=
         product_name += ' / Women'
 
     # ── SPECIFICATION ─────────────────────────────
-    set_label = f"{n}pcs({format_set_contents(setc)})" if setc else f"{n}pcs"
+    if is_single:
+        # 단품 아이언은 '#7 Single Iron' 라벨, 단품 웨지는 라벨 없음
+        set_label = iron_spec_label(setc) if type_ == TYPE_SINGLE_IRON else ''
+    else:
+        set_label = f"{n}pcs({format_set_contents(setc)})" if setc else f"{n}pcs"
     shaft_disp = f"{shaft_name} {material} shaft" if shaft_name else f"{material} shaft"
     gender = "Women's" if women else "Men's"
     hand = 'left' if lefty else 'right'
     spec_parts = [shaft_disp]
     if flex_full:
         spec_parts.append(flex_full)
-    spec_parts.append(set_label)
+    if set_label:
+        spec_parts.append(set_label)
     spec_parts.append(f"{gender} {hand}-handed")
     specification = ', '.join(spec_parts)
 
     return {
         'box': box,
         'no': no,
-        'type_': 'Iron Set',
+        'type_': type_,
         'product_name': product_name,
         'specification': specification,
         'price': _price(price_raw),
@@ -156,7 +177,11 @@ def build_wedge_row(brand_raw, product_name_raw, price_raw, box='', no=''):
 
 
 def build_row(row):
-    """Type에 따라 Iron Set / Wedge 분기"""
+    """Type에 따라 Iron Set / Wedge 분기.
+
+    Type이 'wedge'면 기존 간단형 웨지, 그 외는 build_iron_row가
+    세트 구성 개수로 Iron Set / Single Iron / Wedge 를 판정한다 (2026-11-27).
+    """
     box, no = _box_no(row.get('Box NO', ''), row.get('No', ''))
     t = str(row.get('Type', '')).strip().lower()
     if t == 'wedge':
