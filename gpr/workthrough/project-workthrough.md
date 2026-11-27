@@ -14,7 +14,7 @@
 ├── excel-results/
 │   ├── GolfPartner_Bookmarks_YYYYMMDD.xlsx   ← Step 1 수집 원본 (18컬럼)
 │   └── GPR_Shopify_Ready_YYYYMMDD.xlsx       ← Step 2 정제 결과 (5컬럼)
-│   (레퍼런스 DB는 ../../shared/input/00 Trade_DB_2602.xlsx 로 단일화됨)
+│   (레퍼런스 DB 00 Trade_DB_2602.xlsx: 2026-11-27 미사용 분류 → _to_delete/trade_db/)
 ├── scripts/
 │   ├── gpr_mapping.py                        ← 매핑 사전 (브랜드/타입/Flex/XXIO 모델)
 │   └── gpr_refine.py                         ← 데이터 정제 메인 스크립트

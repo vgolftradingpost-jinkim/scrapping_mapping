@@ -34,5 +34,6 @@ excel-results/
 **/excel-results/
 
 # ===== 추적 유지 항목 (제외하지 않음) =====
-# input/, shared/input/ 의 레퍼런스 DB는 추적 유지
-# tests/golden/ 의 골든 파일은 회귀 테스트용으로 추적 유지
+# input/ 의 수집 원본·인보이스 입력은 추적 유지
+# tests/fixtures/ 의 회귀 입력, tests/golden/ 의 골든 파일은 추적 유지
+# (2026-11-27: 레퍼런스 DB `00 Trade_DB_2602.xlsx`는 미사용 분류 → _to_delete/trade_db/ 로 이동)

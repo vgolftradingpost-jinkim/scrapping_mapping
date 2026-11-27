@@ -389,3 +389,8 @@ Shopify 상품 타입 정리(2026-11-26)에 맞춰 단품 아이언 출력 규�
 ### 기타
 - `requirements.txt` 추가 (pandas/openpyxl/xlrd)
 - `gdo_save_raw.py` → LEGACY 표기 (run_today.py로 대체)
+- **레퍼런스 DB `00 Trade_DB_2602.xlsx` — 2026-11-27 미사용 분류**
+  - 과거 거래 가격 참조용(6,297행, `CODE|TYPE|PRODUCT NAME|SPECIFICATION|PRICE`)이었으나 **파이프라인 코드에서 읽는 곳이 없어** 미사용으로 정리
+  - `shared/input/`, `gpr/input/` 두 사본을 `_to_delete/trade_db/{shared_input,gpr_input}/`로 이동 (두 폴더는 비게 됨)
+  - 복원이 필요하면 `_to_delete/trade_db/` 또는 GitHub 이력에서 가져올 것
+  - 미정리 상태로 남은 품질 문제(다시 쓸 경우 먼저 처리): 단품 아이언 164행이 TYPE `Etc`로 남아 있음(`Single iorn` 오타 22행 포함), TYPE 끝 공백·대소문자 13행, TYPE과 타이틀 표기 불일치 46행, 타이틀 번호 위치가 신규 `#7 Iron` 형식과 다름
